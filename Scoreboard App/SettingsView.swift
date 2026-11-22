@@ -1,0 +1,106 @@
+import SwiftUI
+import AppIntents
+
+struct SettingsView: View {
+    let store: GameStore
+    @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage("deviceRole") private var deviceRole = DeviceRole.automatic
+    @State private var confirmingNewGame = false
+    @State private var showingBoards = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Teams") {
+                    LabeledContent("Home (your team)") {
+                        TextField("HOME", text: binding(\.home.name))
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent("Guest") {
+                        TextField("GUEST", text: binding(\.guest.name))
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+
+                Section {
+                    Picker("Format", selection: binding(\.settings.periodCount)) {
+                        Text("4 Quarters").tag(4)
+                        Text("2 Halves").tag(2)
+                    }
+                    Stepper("Period: \(store.state.settings.periodMinutes.formatted()) min",
+                            value: binding(\.settings.periodMinutes), in: 1...20, step: 1)
+                    Stepper("Overtime: \(store.state.settings.overtimeMinutes.formatted()) min",
+                            value: binding(\.settings.overtimeMinutes), in: 1...5, step: 1)
+                    Stepper("Timeouts per game: \(store.state.settings.timeoutsPerGame)",
+                            value: binding(\.settings.timeoutsPerGame), in: 0...8)
+                    Picker("Timeout length", selection: binding(\.settings.timeoutSeconds)) {
+                        Text("30 sec").tag(30)
+                        Text("60 sec").tag(60)
+                        Text("75 sec").tag(75)
+                    }
+                    Stepper("Bonus at \(store.state.settings.bonusFouls) team fouls",
+                            value: binding(\.settings.bonusFouls), in: 3...12)
+                    Toggle("Reset fouls at halftime", isOn: binding(\.settings.resetFoulsAtHalf))
+                    Toggle("Horn at end of period", isOn: binding(\.settings.autoHorn))
+                } header: {
+                    Text("Game rules")
+                } footer: {
+                    Text("Period length and timeouts take effect at the next period or new game.")
+                }
+
+                Section("Show on scoreboard") {
+                    Toggle("Team fouls", isOn: binding(\.settings.showFouls))
+                    Toggle("Timeouts left", isOn: binding(\.settings.showTimeouts))
+                    Toggle("Possession arrow", isOn: binding(\.settings.showPossession))
+                    Toggle("Top scorer", isOn: binding(\.settings.showTopScorer))
+                }
+
+                Section {
+                    Button("Connect Scoreboard…", systemImage: "ipad.landscape") { showingBoards = true }
+                    Toggle("Keep screen awake", isOn: $keepAwake)
+                    Picker("This device is", selection: $deviceRole) {
+                        ForEach(DeviceRole.allCases) { Text($0.title).tag($0) }
+                    }
+                } header: {
+                    Text("Devices")
+                } footer: {
+                    Text("Keep SCOPED open (or use Pocket Mode) during games. iOS pauses the iPad link when your iPhone locks.")
+                }
+
+                Section {
+                    ShortcutsLink()
+                        .shortcutsLinkStyle(.automaticOutline)
+                } header: {
+                    Text("Siri & Action Button")
+                } footer: {
+                    Text("Say “Start the clock in SCOPED” or “Add points in SCOPED”, or assign a SCOPED action to your iPhone’s Action Button.")
+                }
+
+                Section {
+                    Button("New Game", systemImage: "arrow.counterclockwise", role: .destructive) {
+                        confirmingNewGame = true
+                    }
+                } footer: {
+                    Text("Clears scores, fouls, timeouts and stats. Keeps team names, roster and settings.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Scoped.background)
+            .navigationTitle("Settings")
+            .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
+                Button("New Game", role: .destructive) { store.newGame() }
+            }
+            .sheet(isPresented: $showingBoards) {
+                BoardPickerView(link: store.board)
+                    .presentationDetents([.medium])
+            }
+        }
+    }
+
+    private func binding<T>(_ keyPath: WritableKeyPath<GameState, T>) -> Binding<T> {
+        Binding(
+            get: { store.state[keyPath: keyPath] },
+            set: { value in store.edit { $0[keyPath: keyPath] = value } }
+        )
+    }
+}
