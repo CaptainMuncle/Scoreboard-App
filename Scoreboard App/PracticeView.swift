@@ -1,126 +1,475 @@
 import SwiftUI
+import UIKit
 
-/// Practice planner: tap a drill to load its time and name onto the scoreboard.
-/// With auto-advance on, the next drill loads as soon as the horn sounds.
+/// The practice plan, laid out like the printed sheet: Mins | Time | Exercises | Notes,
+/// grouped under "— SECTION —" headers. Everything is edited right in the table, and
+/// drills are reordered by press-and-hold and drag. Print makes the same table on paper.
 struct PracticeView: View {
     @Bindable var store: GameStore
-    @State private var showingAddDrill = false
-    @State private var showingMessages = false
+    @State private var showingStartPicker = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// iPad and landscape show Notes in its own column, like the printout.
+    private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    currentDrill
+                    planHeader
                 }
-
                 Section {
-                    ForEach(store.drills) { drill in
-                        Button {
-                            store.load(drill)
-                        } label: {
-                            HStack {
-                                if store.currentDrillID == drill.id {
-                                    Image(systemName: "play.fill").foregroundStyle(Scoped.amber)
+                    TableHeaderRow(wide: wide)
+                        .listRowInsets(EdgeInsets())
+                    ForEach($store.drills) { $drill in
+                        VStack(spacing: 0) {
+                            if startsSection(drill) {
+                                SectionHeaderRow(store: store, drill: drill)
+                            }
+                            DrillTableRow(store: store, drill: $drill, wide: wide)
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(store.currentDrill?.id == drill.id ? Theme.clock.opacity(0.08) : Color.white)
+                        .contextMenu {
+                            Button("Start This Drill Now", systemImage: "play.fill") { store.load(drill, autoStart: true) }
+                            Menu("Camera Goal: \(drill.goal ?? PracticeInspector.rules(for: drill.section).goal) \(PracticeInspector.rules(for: drill.section).label)", systemImage: "camera.viewfinder") {
+                                ForEach([5, 8, 10, 12, 15, 20, 25, 30], id: \.self) { n in
+                                    Button("\(n) \(PracticeInspector.rules(for: drill.section).label)") {
+                                        if let i = store.drills.firstIndex(where: { $0.id == drill.id }) { store.drills[i].goal = n }
+                                    }
                                 }
-                                Text(drill.name)
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                Text(Scoped.clockText(drill.minutes * 60))
-                                    .font(.segment(20))
-                                    .foregroundStyle(Scoped.amber)
+                            }
+                            Button("Start a New Section Here", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                                startNewSection(at: drill)
+                            }
+                            Button("Delete Drill", systemImage: "trash", role: .destructive) {
+                                store.drills.removeAll { $0.id == drill.id }
                             }
                         }
                     }
+                    .onMove(perform: move)
                     .onDelete { store.drills.remove(atOffsets: $0) }
-                    .onMove { store.drills.move(fromOffsets: $0, toOffset: $1) }
-                    Button("Add Drill", systemImage: "plus") { showingAddDrill = true }
-                } header: {
-                    Text("Practice plan")
-                } footer: {
-                    Text("Total \(Int(store.drills.reduce(0) { $0 + $1.minutes })) minutes")
-                }
 
-                Section {
-                    Toggle("Auto-load next drill at the horn", isOn: $store.autoAdvanceDrills)
-                    Button("Board Message…", systemImage: "text.bubble") { showingMessages = true }
-                    if store.state.mode == .practice {
-                        Button("Switch to Game Mode", systemImage: "sportscourt") {
-                            store.edit {
-                                $0.mode = .game
-                                $0.drillName = ""
-                                $0.clock = GameClock(remaining: $0.settings.periodSeconds)
-                            }
-                        }
+                    Button("Add Drill", systemImage: "plus") { addDrill() }
+                        .listRowBackground(Color.white)
+                }
+            }
+            .listStyle(.plain)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.white)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Print", systemImage: "printer") { printPlan() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    practiceControl
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Scoped.background)
-            .navigationTitle("Practice")
-            .toolbar { EditButton() }
-            .sheet(isPresented: $showingAddDrill) {
-                AddDrillView(store: store)
-                    .presentationDetents([.medium])
+            .sheet(isPresented: $showingStartPicker) {
+                StartTimePicker(store: store)
+                    .presentationDetents([.height(340)])
             }
-            .sheet(isPresented: $showingMessages) {
-                NavigationStack { MessageComposer(store: store) }
-                    .presentationDetents([.medium, .large])
+        }
+        // Paper look, like the printout and Hoops Geek.
+        .environment(\.colorScheme, .light)
+    }
+
+    // MARK: Header
+
+    private var planHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Practice plan name", text: $store.planName, axis: .vertical)
+                .font(.title2.weight(.bold))
+            HStack(spacing: 6) {
+                Button {
+                    showingStartPicker = true
+                } label: {
+                    Label(scheduleText, systemImage: "clock")
+                }
+                .buttonStyle(.bordered)
+                Menu {
+                    Picker("Break between drills", selection: $store.breakMinutes) {
+                        Text("No breaks").tag(0.0)
+                        Text("1 min breaks").tag(1.0)
+                        Text("2 min breaks").tag(2.0)
+                        Text("3 min breaks").tag(3.0)
+                    }
+                } label: {
+                    Label(store.breakMinutes == 0 ? "No breaks" : "\(Int(store.breakMinutes)) min breaks", systemImage: "cup.and.saucer")
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.footnote)
+            if store.state.mode == .practice {
+                nowBar
+                if !store.isOnBreak { PracticeCoachCard(store: store) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var scheduleText: String {
+        let start = store.todaysStart
+        let end = start.addingTimeInterval(store.totalMinutes * 60)
+        return "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private var nowBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.isOnBreak ? "BREAK" : "NOW")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(Theme.clock)
+                Text(store.isOnBreak ? "Next: \(store.nextDrill?.name ?? "—")" : (store.currentDrill?.name ?? store.state.drillName))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            Spacer()
+            TimelineView(ClockSchedule(clock: store.state.clock)) { context in
+                Text(Theme.clockText(store.state.clock.remaining(at: context.date)))
+                    .font(.title.weight(.bold).monospacedDigit())
+                    .foregroundStyle(Theme.clock)
+            }
+        }
+        .padding(10)
+        .background(Theme.clock.opacity(0.08), in: .rect(cornerRadius: 12))
+    }
+
+    /// Small start control; once practice is running it offers Next Drill and End Practice.
+    @ViewBuilder
+    private var practiceControl: some View {
+        if store.currentDrill == nil {
+            Button("Start Practice", systemImage: "play.fill") { store.startPractice() }
+                .tint(Theme.go)
+                .disabled(store.drills.isEmpty)
+        } else {
+            Menu("Practice Controls", systemImage: "forward.fill") {
+                Button("Next Drill", systemImage: "forward.fill") { store.goToNextDrill() }
+                    .disabled(store.nextDrill == nil)
+                Button("End Practice", systemImage: "stop.fill", role: .destructive) {
+                    store.endPractice()
+                }
             }
         }
     }
 
-    private var currentDrill: some View {
-        VStack(spacing: 10) {
-            Text(store.state.mode == .practice && !store.state.drillName.isEmpty ? store.state.drillName : "Pick a drill below")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-            TimelineView(ClockSchedule(clock: store.state.clock)) { context in
-                SegmentText(text: Scoped.clockText(store.state.clock.remaining(at: context.date)), size: 60)
+    // MARK: Editing
+
+    private func startsSection(_ drill: Drill) -> Bool {
+        guard let index = store.drills.firstIndex(where: { $0.id == drill.id }) else { return false }
+        if drill.section.isEmpty { return false }
+        return index == 0 || store.drills[index - 1].section != drill.section
+    }
+
+    /// A moved drill joins the section it was dropped into (the drill above it, or below at the top).
+    private func move(from source: IndexSet, to destination: Int) {
+        let movedIDs = source.map { store.drills[$0].id }
+        store.drills.move(fromOffsets: source, toOffset: destination)
+        for id in movedIDs {
+            guard let index = store.drills.firstIndex(where: { $0.id == id }) else { continue }
+            if index > 0 {
+                store.drills[index].section = store.drills[index - 1].section
+            } else if store.drills.count > 1 {
+                store.drills[index].section = store.drills[1].section
             }
-            Button {
-                store.send(.toggleClock)
-            } label: {
-                Label(store.state.clock.isRunning ? "STOP" : "START", systemImage: store.state.clock.isRunning ? "pause.fill" : "play.fill")
-                    .font(.headline.weight(.black))
-                    .frame(maxWidth: .infinity, minHeight: 46)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(store.state.clock.isRunning ? Scoped.stop : Scoped.go)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
+    }
+
+    private func startNewSection(at drill: Drill) {
+        guard let start = store.drills.firstIndex(where: { $0.id == drill.id }) else { return }
+        let old = store.drills[start].section
+        var index = start
+        while index < store.drills.count, store.drills[index].section == old {
+            store.drills[index].section = "NEW SECTION"
+            index += 1
+        }
+    }
+
+    private func addDrill() {
+        store.drills.append(Drill(name: "", minutes: 10, section: store.drills.last?.section ?? ""))
+    }
+
+    /// Builds the PDF only when printing. The print screen also offers Share and Save to Files.
+    private func printPlan() {
+        guard let url = PracticePrinter.makePDF(for: store) else { return }
+        let controller = UIPrintInteractionController.shared
+        let info = UIPrintInfo(dictionary: nil)
+        info.jobName = store.planName
+        info.outputType = .general
+        controller.printInfo = info
+        controller.printingItem = url
+        controller.present(animated: true)
     }
 }
 
-struct AddDrillView: View {
+// MARK: - Table rows
+
+private enum Column {
+    static let mins: CGFloat = 44
+    static let time: CGFloat = 64
+}
+
+private struct TableHeaderRow: View {
+    let wide: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            cell("Mins").frame(width: Column.mins, alignment: .leading)
+            cell("Time").frame(width: Column.time, alignment: .leading)
+            cell(wide ? "Exercises" : "Exercises & Notes").frame(maxWidth: .infinity, alignment: .leading)
+            if wide { cell("Notes").frame(maxWidth: .infinity, alignment: .leading) }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.95))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func cell(_ text: String) -> some View {
+        Text(text).font(.footnote.weight(.bold))
+    }
+}
+
+/// "— FAST —" style header; editing it renames the whole block.
+private struct SectionHeaderRow: View {
     let store: GameStore
+    let drill: Drill
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("—")
+            // The hidden text sizes the field to its contents, so the dashes hug the name.
+            Text(text.isEmpty ? "SECTION" : text)
+                .hidden()
+                .overlay {
+                    TextField("SECTION", text: $text)
+                        .textInputAutocapitalization(.characters)
+                        .multilineTextAlignment(.center)
+                        .onSubmit(rename)
+                }
+            Text("—")
+        }
+        .font(.footnote.weight(.heavy))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .onAppear { text = drill.section }
+        .onChange(of: drill.section) { _, value in text = value }
+        .onChange(of: text) { rename() }
+    }
+
+    private func rename() {
+        let newName = text.uppercased()
+        guard let start = store.drills.firstIndex(where: { $0.id == drill.id }), newName != drill.section else { return }
+        let old = drill.section
+        var index = start
+        while index < store.drills.count, store.drills[index].section == old {
+            store.drills[index].section = newName
+            index += 1
+        }
+    }
+}
+
+private struct DrillTableRow: View {
+    let store: GameStore
+    @Binding var drill: Drill
+    let wide: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            HStack(spacing: 3) {
+                TextField("10", value: $drill.minutes, format: .number)
+                    .keyboardType(.decimalPad)
+                    .accessibilityLabel("Minutes")
+            }
+            .font(.subheadline)
+            .frame(width: Column.mins, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(elapsed(store.offsetMinutes(of: drill)))
+                    .font(.subheadline.monospacedDigit())
+                Text(store.startTime(of: drill).formatted(date: .omitted, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: Column.time, alignment: .leading)
+
+            if wide {
+                nameField.frame(maxWidth: .infinity, alignment: .leading)
+                notesField.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 8)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    nameField
+                    notesField
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private var nameField: some View {
+        TextField("Drill name", text: $drill.name, axis: .vertical)
+            .font(.subheadline.weight(.semibold))
+    }
+
+    private var notesField: some View {
+        TextField("Notes", text: $drill.notes, axis: .vertical)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    /// Elapsed time from the start of practice, like the printout: "0:15", "1:20".
+    private func elapsed(_ minutes: Double) -> String {
+        let m = Int(minutes.rounded())
+        return String(format: "%d:%02d", m / 60, m % 60)
+    }
+}
+
+private struct StartTimePicker: View {
+    @Bindable var store: GameStore
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var minutes = 5.0
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextField("Drill name", text: $name)
-                    .textInputAutocapitalization(.characters)
-                Stepper("\(minutes.formatted()) minutes", value: $minutes, in: 0.5...60, step: 0.5)
-            }
-            .navigationTitle("Add Drill")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        store.drills.append(Drill(name: name.uppercased(), minutes: minutes))
-                        dismiss()
+            DatePicker("Start time", selection: $store.practiceStart, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .navigationTitle("Practice Start Time")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
-                    .disabled(name.isEmpty)
+                }
+        }
+    }
+}
+
+// MARK: - Printing
+
+/// Renders the plan as a letter-size PDF in the same table layout as the printed sheet.
+enum PracticePrinter {
+    static let pageSize = CGSize(width: 612, height: 792)
+    static let margin: CGFloat = 36
+
+    static func makePDF(for store: GameStore) -> URL? {
+        let content = PrintablePlan(
+            title: store.planName,
+            breakMinutes: store.breakMinutes,
+            rows: store.drills.map { drill in
+                PrintablePlan.Row(id: drill.id, section: drill.section, minutes: drill.minutes,
+                                  offset: store.offsetMinutes(of: drill), name: drill.name, notes: drill.notes)
+            }
+        )
+        .frame(width: pageSize.width - margin * 2)
+
+        let renderer = ImageRenderer(content: content)
+        let fileName = store.planName.isEmpty ? "Practice Plan" : store.planName
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(fileName.replacingOccurrences(of: "/", with: "-"))
+            .appendingPathExtension("pdf")
+
+        var made = false
+        renderer.render { size, draw in
+            var box = CGRect(origin: .zero, size: pageSize)
+            guard let pdf = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
+            let usable = pageSize.height - margin * 2
+            let pages = max(1, Int((size.height / usable).rounded(.up)))
+            for page in 0..<pages {
+                pdf.beginPDFPage(nil)
+                pdf.saveGState()
+                // Clip to the printable area, then shift the tall table up for each page.
+                pdf.clip(to: CGRect(x: margin, y: margin, width: pageSize.width - margin * 2, height: usable))
+                pdf.translateBy(x: margin, y: pageSize.height - margin - size.height + CGFloat(page) * usable)
+                draw(pdf)
+                pdf.restoreGState()
+                pdf.endPDFPage()
+            }
+            pdf.closePDF()
+            made = true
+        }
+        return made ? url : nil
+    }
+}
+
+/// The printed sheet: title, then a bordered Mins | Time | Exercises | Notes table.
+private struct PrintablePlan: View {
+    struct Row: Identifiable {
+        let id: UUID
+        let section: String
+        let minutes: Double
+        let offset: Double
+        let name: String
+        let notes: String
+    }
+
+    let title: String
+    let breakMinutes: Double
+    let rows: [Row]
+
+    private let border = Color(white: 0.85)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title.isEmpty ? "Practice Plan" : title)
+                .font(.system(size: 22, weight: .bold))
+            if breakMinutes > 0 {
+                Text("\(Int(breakMinutes)) min break between drills")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.gray)
+            }
+            VStack(spacing: 0) {
+                tableRow(mins: "Mins", time: "Time", name: "Exercises", notes: "Notes", bold: true)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    if !row.section.isEmpty, index == 0 || rows[index - 1].section != row.section {
+                        Text("— \(row.section) —")
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .overlay(Rectangle().stroke(border, lineWidth: 0.5))
+                    }
+                    tableRow(mins: "\(row.minutes.formatted()) min", time: elapsed(row.offset),
+                             name: row.name, notes: row.notes, bold: false)
                 }
             }
         }
+        .foregroundStyle(.black)
+        .padding(.bottom, 8)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
+    }
+
+    private func tableRow(mins: String, time: String, name: String, notes: String, bold: Bool) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            cell(mins, bold: bold).frame(width: 52, alignment: .leading)
+            cell(time, bold: bold).frame(width: 44, alignment: .leading)
+            cell(name, bold: true).frame(width: 150, alignment: .leading)
+            cell(notes, bold: bold).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(bold ? Color(white: 0.96) : .white)
+    }
+
+    private func cell(_ text: String, bold: Bool) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: bold ? .semibold : .regular))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(6)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .overlay(Rectangle().stroke(border, lineWidth: 0.5))
+    }
+
+    private func elapsed(_ minutes: Double) -> String {
+        let m = Int(minutes.rounded())
+        return String(format: "%d:%02d", m / 60, m % 60)
     }
 }

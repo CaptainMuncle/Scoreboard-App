@@ -1,38 +1,41 @@
 import SwiftUI
-import CoreText
 
-/// Colors and type that match the SCOPED logo and a classic LED table scoreboard.
-enum Scoped {
-    static let background = Color(red: 0.063, green: 0.067, blue: 0.063)
-    static let panel = Color(red: 0.02, green: 0.02, blue: 0.02)
-    static let bezel = Color(red: 0.11, green: 0.11, blue: 0.115)
-    static let surface = Color(red: 0.10, green: 0.105, blue: 0.10)
+/// Colors and LED digits: scoreboard-camera look (black glass, hairlines, LED-orange live accent, white home, blue away).
+enum Theme {
+    static let background = Color.black
+    static let panel = Color(red: 0.043, green: 0.047, blue: 0.055)   // #0b0c0e
+    static let surface = Color(red: 0.086, green: 0.094, blue: 0.106) // #16181b
+    /// Hairline borders.
+    static let line = Color.white.opacity(0.09)
+    static let line2 = Color.white.opacity(0.16)
+
+    /// Game clock and main accent.
+    static let clock = Color(red: 1.0, green: 0.478, blue: 0.102)     // #ff7a1a LED orange
+    static var accent: Color { clock }
+    /// Recording dot.
+    static let rec = Color(red: 1.0, green: 0.231, blue: 0.188)
+    static let home = Color.white
+    static let away = Color(red: 0.239, green: 0.608, blue: 1.0)      // #3d9bff
+    /// Timeouts, warnings and other secondary highlights.
     static let amber = Color(red: 1.0, green: 0.70, blue: 0.0)
-    static let led = Color(red: 1.0, green: 0.30, blue: 0.08)
-    static let foulGreen = Color(red: 0.70, green: 0.90, blue: 0.18)
-    static let go = Color(red: 0.20, green: 0.80, blue: 0.35)
-    static let stop = Color(red: 0.95, green: 0.22, blue: 0.18)
+    static let go = Color(red: 0.184, green: 0.816, blue: 0.420)      // #2fd06b good
+    static let stop = Color(red: 1.0, green: 0.271, blue: 0.227)      // #ff453a bad
 
-    /// Opacity of the unlit "ghost" segments behind each digit, like the logo's dim segments.
-    static let ghostOpacity = 0.13
-
-    static let segmentFontName = "SevenSegmentRegular"
-
-    /// Registers the bundled Seven Segment font for this process. Safe to call more than once.
-    static func registerFonts() {
-        let url = Bundle.main.url(forResource: "SevenSegment", withExtension: "ttf")
-            ?? Bundle.main.url(forResource: "SevenSegment", withExtension: "ttf", subdirectory: "Fonts")
-        guard let url else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    static func color(for side: TeamSide) -> Color {
+        side == .home ? home : away
     }
+
+    /// Opacity of the unlit "ghost" segments behind each digit. Kept faint so they barely show.
+    static let ghostOpacity = 0.07
 
     // MARK: Formatting
 
-    /// "MM:SS" at a minute or more, "SS.t" (tenths) in the final minute, like a real scoreboard.
+    /// "M:SS" (3 digits) at a minute or more, "SS.t" with tenths in the final minute.
+    /// Ten minutes or more needs a fourth digit ("10:00").
     static func clockText(_ seconds: TimeInterval) -> String {
         if seconds >= 60 {
             let whole = Int(seconds.rounded(.up))
-            return String(format: "%02d:%02d", whole / 60, whole % 60)
+            return String(format: "%d:%02d", whole / 60, whole % 60)
         }
         let tenths = Int((seconds * 10).rounded(.down))
         return String(format: "%02d.%d", tenths / 10, tenths % 10)
@@ -45,76 +48,124 @@ enum Scoped {
     }
 }
 
-extension Font {
-    static func segment(_ size: CGFloat) -> Font {
-        .custom(Scoped.segmentFontName, fixedSize: size)
-    }
-}
-
-/// Seven-segment digits with dim unlit segments behind each lit digit.
-/// Supports digits, spaces (an unlit cell), ":" and ".".
-///
-/// The unlit and lit layers are drawn separately so the glow is one shadow for the whole
-/// number, and the result is flattened into a single GPU-rendered layer. This keeps
-/// clocks cheap to redraw many times per second.
+/// Seven-segment LED digits drawn as shapes (no custom font), with faint unlit segments
+/// behind each digit like a real scoreboard. Supports digits, spaces (an unlit cell), ":" and ".".
 struct SegmentText: View {
     let text: String
-    var color: Color = Scoped.amber
+    var color: Color = Theme.clock
+    /// Roughly the point size of a matching text font; the digit is 0.72 × this tall.
     var size: CGFloat
     var glow = true
 
+    private var digitHeight: CGFloat { size * 0.72 }
+    private var digitWidth: CGFloat { digitHeight * 0.56 }
+
     var body: some View {
-        ZStack {
-            cells(lit: false)
-            cells(lit: true)
-                .shadow(color: glow ? color.opacity(0.55) : .clear, radius: size * 0.06)
+        HStack(spacing: digitHeight * 0.1) {
+            // Cells are positional, so the character offset is the right identity here.
+            ForEach(Array(text.enumerated()), id: \.offset) { _, character in
+                cell(for: character)
+            }
         }
-        .padding(size * 0.1)
+        .shadow(color: glow ? color.opacity(0.3) : .clear, radius: digitHeight * 0.025)
         .drawingGroup()
-        .padding(-size * 0.1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text.trimmingCharacters(in: .whitespaces))
     }
 
-    private func cells(lit: Bool) -> some View {
-        HStack(spacing: size * 0.05) {
-            // Cells are positional, so the character offset is the right identity here.
-            ForEach(Array(text.enumerated()), id: \.offset) { _, character in
-                cell(for: character, lit: lit)
-            }
-        }
-    }
-
     @ViewBuilder
-    private func cell(for character: Character, lit: Bool) -> some View {
+    private func cell(for character: Character) -> some View {
         switch character {
         case ":":
-            VStack(spacing: size * 0.22) {
-                dot(visible: lit)
-                dot(visible: lit)
+            VStack(spacing: digitHeight * 0.26) {
+                dot
+                dot
             }
-            .padding(.horizontal, size * 0.04)
+            .frame(height: digitHeight)
         case ".":
-            dot(visible: lit)
-                .frame(maxHeight: size * 0.72, alignment: .bottom)
+            dot
+                .frame(height: digitHeight, alignment: .bottom)
         default:
-            // The hidden "8" keeps every cell the same width so narrow digits like "1" line up.
-            ZStack(alignment: .trailing) {
-                Text("8").hidden()
-                if !lit {
-                    Text("8").foregroundStyle(color.opacity(Scoped.ghostOpacity))
-                } else if character != " " {
-                    Text(String(character)).foregroundStyle(color)
+            ZStack {
+                SegmentShape(segments: SegmentShape.all)
+                    .fill(color.opacity(Theme.ghostOpacity))
+                if let lit = SegmentShape.segments(for: character) {
+                    SegmentShape(segments: lit)
+                        .fill(color)
                 }
             }
-            .font(.segment(size))
+            .frame(width: digitWidth, height: digitHeight)
         }
     }
 
-    private func dot(visible: Bool) -> some View {
+    private var dot: some View {
         Circle()
-            .fill(visible ? color : .clear)
-            .frame(width: size * 0.11, height: size * 0.11)
+            .fill(color)
+            .frame(width: digitHeight * 0.13, height: digitHeight * 0.13)
+    }
+}
+
+/// The seven bevelled bars of an LED digit. Segments are numbered a–g as 0–6:
+/// a top, b top-right, c bottom-right, d bottom, e bottom-left, f top-left, g middle.
+struct SegmentShape: Shape {
+    let segments: Set<Int>
+
+    static let all: Set<Int> = [0, 1, 2, 3, 4, 5, 6]
+
+    static func segments(for character: Character) -> Set<Int>? {
+        switch character {
+        case "0": [0, 1, 2, 3, 4, 5]
+        case "1": [1, 2]
+        case "2": [0, 1, 6, 4, 3]
+        case "3": [0, 1, 6, 2, 3]
+        case "4": [5, 6, 1, 2]
+        case "5": [0, 5, 6, 2, 3]
+        case "6": [0, 5, 6, 4, 2, 3]
+        case "7": [0, 1, 2]
+        case "8": all
+        case "9": [0, 1, 2, 3, 5, 6]
+        case "-": [6]
+        default: nil
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        let t = w * 0.2          // bar thickness
+        let half = t / 2
+        let gap = t * 0.14       // space between neighbouring bars
+        var path = Path()
+
+        func horizontal(_ y: CGFloat) {
+            let x1 = rect.minX + half + gap, x2 = rect.maxX - half - gap
+            let y = rect.minY + y
+            path.addLines([
+                CGPoint(x: x1, y: y), CGPoint(x: x1 + half, y: y - half),
+                CGPoint(x: x2 - half, y: y - half), CGPoint(x: x2, y: y),
+                CGPoint(x: x2 - half, y: y + half), CGPoint(x: x1 + half, y: y + half),
+            ])
+            path.closeSubpath()
+        }
+
+        func vertical(_ x: CGFloat, from top: CGFloat, to bottom: CGFloat) {
+            let x = rect.minX + x
+            let y1 = rect.minY + top + gap, y2 = rect.minY + bottom - gap
+            path.addLines([
+                CGPoint(x: x, y: y1), CGPoint(x: x + half, y: y1 + half),
+                CGPoint(x: x + half, y: y2 - half), CGPoint(x: x, y: y2),
+                CGPoint(x: x - half, y: y2 - half), CGPoint(x: x - half, y: y1 + half),
+            ])
+            path.closeSubpath()
+        }
+
+        if segments.contains(0) { horizontal(half) }
+        if segments.contains(1) { vertical(w - half, from: half, to: h / 2) }
+        if segments.contains(2) { vertical(w - half, from: h / 2, to: h - half) }
+        if segments.contains(3) { horizontal(h - half) }
+        if segments.contains(4) { vertical(half, from: h / 2, to: h - half) }
+        if segments.contains(5) { vertical(half, from: half, to: h / 2) }
+        if segments.contains(6) { horizontal(h / 2) }
+        return path
     }
 }
 
@@ -140,46 +191,5 @@ nonisolated struct ClockSchedule: TimelineSchedule {
             }
             return current
         }
-    }
-}
-
-/// The SCOPED basketball mark drawn as a shape so it scales cleanly anywhere (watch included).
-struct ScopedBallMark: View {
-    var color: Color = Scoped.amber
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let line = w * 0.07
-            ZStack {
-                Ellipse().stroke(color, lineWidth: line)
-                Path { p in
-                    // Center seam and the "+" in the middle.
-                    p.move(to: CGPoint(x: 0, y: h / 2))
-                    p.addLine(to: CGPoint(x: w * 0.36, y: h / 2))
-                    p.move(to: CGPoint(x: w * 0.64, y: h / 2))
-                    p.addLine(to: CGPoint(x: w, y: h / 2))
-                    p.move(to: CGPoint(x: w * 0.5, y: h * 0.38))
-                    p.addLine(to: CGPoint(x: w * 0.5, y: h * 0.62))
-                    p.move(to: CGPoint(x: w * 0.42, y: h / 2))
-                    p.addLine(to: CGPoint(x: w * 0.58, y: h / 2))
-                    // Angled side seams.
-                    for side in [CGFloat(1), -1] {
-                        let x0 = w / 2 + side * w * 0.20
-                        let x1 = w / 2 + side * w * 0.36
-                        p.move(to: CGPoint(x: x0, y: h * 0.07))
-                        p.addLine(to: CGPoint(x: x1, y: h * 0.30))
-                        p.addLine(to: CGPoint(x: x1, y: h * 0.70))
-                        p.addLine(to: CGPoint(x: x0, y: h * 0.93))
-                    }
-                }
-                .stroke(color, style: StrokeStyle(lineWidth: line, lineJoin: .miter))
-            }
-            .clipShape(Ellipse())
-            .overlay(Ellipse().stroke(color, lineWidth: line))
-        }
-        .aspectRatio(1.1, contentMode: .fit)
-        .accessibilityHidden(true)
     }
 }

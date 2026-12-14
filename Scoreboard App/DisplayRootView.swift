@@ -23,18 +23,19 @@ final class DisplayModel {
 }
 
 struct DisplayRootView: View {
-    @AppStorage("boardName") private var boardName = "SCOPED Board"
+    @AppStorage("boardName") private var boardName = "iPad Scoreboard"
     @State private var model: DisplayModel?
     @State private var showingSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
-            Scoped.background.ignoresSafeArea()
+            Color.black.ignoresSafeArea()
             if let model {
                 if let state = model.state {
+                    // Edge to edge: the clock and scores get every pixel.
                     ScoreboardView(state: state)
-                        .padding(24)
+                        .ignoresSafeArea()
                 } else {
                     waiting(model)
                 }
@@ -59,23 +60,31 @@ struct DisplayRootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model?.link.restart() }
+            if phase == .active { model?.link.resume() }
         }
     }
 
     private func waiting(_ model: DisplayModel) -> some View {
-        VStack(spacing: 28) {
-            Image("ScopedLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 560)
-            Text("WAITING FOR COACH")
-                .font(.segment(34))
-                .foregroundStyle(Scoped.amber)
-            Text("On your iPhone, open SCOPED and connect to “\(boardName)”.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            Text("Press and hold anywhere to rename this board.")
+        let link = model.link
+        let name = link.advertisedName ?? boardName
+        return VStack(spacing: 28) {
+            Image(systemName: link.isConnecting ? "antenna.radiowaves.left.and.right" : "ipad.landscape")
+                .font(.system(size: 64))
+                .foregroundStyle(Theme.clock)
+            Text(link.isConnecting ? "Coach connecting…" : "Waiting for coach")
+                .font(.largeTitle.weight(.bold))
+            if let problem = link.problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.stop)
+                    .frame(maxWidth: 620)
+            } else {
+                Text("Open Scoreboard on your iPhone. It connects to “\(name)” on its own.")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: 620)
+            }
+            Text("Keep Wi-Fi and Bluetooth on and any VPN off. No internet needed. Press and hold anywhere to rename this board.")
                 .font(.footnote)
                 .foregroundStyle(.tertiary)
         }

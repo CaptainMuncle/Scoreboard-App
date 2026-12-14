@@ -2,32 +2,40 @@ import AVFoundation
 
 /// Plays a classic gym buzzer, synthesized in code so no sound file is needed.
 /// Uses the playback audio category so it sounds even with the silent switch on.
-final class HornPlayer {
+///
+/// All audio work (session setup, creating the player, playing) happens on a private
+/// background queue, because those calls can block and would otherwise freeze the screen.
+nonisolated final class HornPlayer: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "scoreboard.horn", qos: .userInitiated)
+    // Only touched on `queue`.
     private var player: AVAudioPlayer?
 
     init() {
-        player = try? AVAudioPlayer(data: Self.makeBuzzer(duration: 1.2))
-        player?.prepareToPlay()
-        activateSession()
+        queue.async { self.prepare() }
     }
 
     func play() {
-        player?.currentTime = 0
-        if player?.play() != true {
-            // The session may have been interrupted (e.g. a phone call); reactivate, then retry.
-            activateSession { [weak self] in self?.player?.play() }
+        queue.async {
+            if self.player == nil { self.prepare() }
+            self.player?.currentTime = 0
+            if self.player?.play() != true {
+                // The session may have been interrupted (e.g. a phone call); reactivate, then retry.
+                self.activateSession()
+                self.player?.play()
+            }
         }
     }
 
-    /// Activates audio off the main thread so the UI never stalls waiting on the audio system.
-    private func activateSession(then completion: (@MainActor @Sendable () -> Void)? = nil) {
-        Task.detached(priority: .userInitiated) {
-            // Both the category change and activation can block, so neither runs on the main thread.
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, options: [.mixWithOthers])
-            _ = try? await session.activate()
-            if let completion { await MainActor.run { completion() } }
-        }
+    private func prepare() {
+        activateSession()
+        player = try? AVAudioPlayer(data: Self.makeBuzzer(duration: 1.2))
+        player?.prepareToPlay()
+    }
+
+    private func activateSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, options: [.mixWithOthers])
+        try? session.setActive(true)
     }
 
     /// Builds a 16-bit mono WAV of two detuned square-ish waves (the harsh scoreboard horn sound).

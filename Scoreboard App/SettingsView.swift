@@ -11,13 +11,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                AccountSection(account: TrackingHub.shared.account)
+                    .environmentObject(TrackingHub.shared.settings)
+
                 Section("Teams") {
                     LabeledContent("Home (your team)") {
                         TextField("HOME", text: binding(\.home.name))
                             .multilineTextAlignment(.trailing)
                     }
-                    LabeledContent("Guest") {
-                        TextField("GUEST", text: binding(\.guest.name))
+                    LabeledContent("Away") {
+                        TextField("AWAY", text: binding(\.guest.name))
                             .multilineTextAlignment(.trailing)
                     }
                 }
@@ -49,14 +52,21 @@ struct SettingsView: View {
                 }
 
                 Section("Show on scoreboard") {
-                    Toggle("Team fouls", isOn: binding(\.settings.showFouls))
+                    Toggle("Side stat", isOn: binding(\.settings.showFouls))
+                    Picker("Side stat tracks", selection: Binding(
+                        get: { store.state.settings.sideStat },
+                        set: { store.send(.setSideStat($0)) }
+                    )) {
+                        ForEach(SideStat.allCases) { Text($0.title).tag($0) }
+                    }
                     Toggle("Timeouts left", isOn: binding(\.settings.showTimeouts))
                     Toggle("Possession arrow", isOn: binding(\.settings.showPossession))
-                    Toggle("Top scorer", isOn: binding(\.settings.showTopScorer))
                 }
 
                 Section {
                     Button("Connect Scoreboard…", systemImage: "ipad.landscape") { showingBoards = true }
+                    LabeledContent("Apple Watch",
+                                   value: store.watch.isWatchReachable ? "Connected" : (store.watch.isWatchAppInstalled ? "Installed" : "Not installed"))
                     Toggle("Keep screen awake", isOn: $keepAwake)
                     Picker("This device is", selection: $deviceRole) {
                         ForEach(DeviceRole.allCases) { Text($0.title).tag($0) }
@@ -64,7 +74,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Devices")
                 } footer: {
-                    Text("Keep SCOPED open (or use Pocket Mode) during games. iOS pauses the iPad link when your iPhone locks.")
+                    Text("Keep Scoreboard open on your iPhone during games. iOS pauses the iPad link when your iPhone locks.")
                 }
 
                 Section {
@@ -73,7 +83,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Siri & Action Button")
                 } footer: {
-                    Text("Say “Start the clock in SCOPED” or “Add points in SCOPED”, or assign a SCOPED action to your iPhone’s Action Button.")
+                    Text("Say “Start the clock in Scoreboard” or “Add points in Scoreboard”, or assign a Scoreboard action to your iPhone’s Action Button.")
                 }
 
                 Section {
@@ -81,11 +91,13 @@ struct SettingsView: View {
                         confirmingNewGame = true
                     }
                 } footer: {
-                    Text("Clears scores, fouls, timeouts and stats. Keeps team names, roster and settings.")
+                    Text("Clears scores, fouls and timeouts. Keeps team names and settings.")
                 }
+
+                LegalSection()
             }
             .scrollContentBackground(.hidden)
-            .background(Scoped.background)
+            .background(Theme.background)
             .navigationTitle("Settings")
             .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
                 Button("New Game", role: .destructive) { store.newGame() }

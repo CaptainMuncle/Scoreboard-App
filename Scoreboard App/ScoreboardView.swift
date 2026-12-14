@@ -1,31 +1,53 @@
 import SwiftUI
 
-/// A tournament-style LED table scoreboard. Laid out on a 160 × 100 unit grid
-/// that scales to any size, from the phone preview to a full-screen iPad.
+/// A table scoreboard laid out on a 150 × 100 unit grid that scales to fill any space:
+/// red clock on top, fouls in the corners, white home and blue away scores below.
+///
+/// Pass `onCommand` to make it a live controller (the phone preview): tap the clock to
+/// start/stop, tap a score to add 1, tap fouls to add one, tap the period to advance.
+/// Long-press any of them for more options. Without it, it's display-only (the iPad).
 struct ScoreboardView: View {
     let state: GameState
+    var onCommand: ((ScoreCommand) -> Void)?
 
     @State private var flashingSide: TeamSide?
 
+    private var isInteractive: Bool { onCommand != nil }
+
     var body: some View {
         GeometryReader { geo in
-            let u = min(geo.size.width / 160, geo.size.height / 100)
-            ZStack {
-                RoundedRectangle(cornerRadius: 9 * u)
-                    .fill(LinearGradient(colors: [Scoped.bezel, Color.black], startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: 9 * u).stroke(Color.white.opacity(0.08), lineWidth: 0.6 * u))
-                VStack(spacing: 0) {
-                    face(u)
-                        .padding(.horizontal, 3 * u)
-                        .padding(.top, 3 * u)
-                    brandBadge(u)
-                        .frame(height: 5 * u)
+            let u = min(geo.size.width / 150, geo.size.height / 100)
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    fouls(.home, u)
+                    Spacer(minLength: 0)
+                    clock(u)
+                    Spacer(minLength: 0)
+                    fouls(.guest, u)
                 }
+                .frame(height: 42 * u)
+
+                HStack(spacing: 0) {
+                    teamName(.home, u)
+                    centerLabel(u)
+                    teamName(.guest, u)
+                }
+                .frame(height: 13 * u)
+
+                HStack(alignment: .center, spacing: 0) {
+                    score(.home, u)
+                    possession(u)
+                    score(.guest, u)
+                }
+                .frame(height: 39 * u)
+
+                bottomStrip(u)
+                    .frame(height: 6 * u)
             }
-            .frame(width: 160 * u, height: 100 * u)
+            .frame(width: 150 * u, height: 100 * u)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .aspectRatio(1.6, contentMode: .fit)
+        .background(Theme.background)
         .onChange(of: state.scoreFlash) { _, flash in
             guard let flash else { return }
             withAnimation(.spring(duration: 0.25)) { flashingSide = flash.side }
@@ -36,219 +58,228 @@ struct ScoreboardView: View {
         }
     }
 
-    // MARK: Face
-
-    private func face(_ u: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                bonus(.home, u)
-                Spacer(minLength: 0)
-                clock(u)
-                Spacer(minLength: 0)
-                bonus(.guest, u)
-            }
-            .frame(height: 34 * u)
-
-            HStack(alignment: .center) {
-                teamName(state.home.name, u)
-                Spacer(minLength: 0)
-                centerBlock(u)
-                Spacer(minLength: 0)
-                teamName(state.guest.name, u)
-            }
-            .frame(height: 15 * u)
-
-            HStack(alignment: .center, spacing: 2 * u) {
-                score(.home, u)
-                if state.settings.showFouls { fouls(.home, u) }
-                Spacer(minLength: 0)
-                if state.settings.showFouls { fouls(.guest, u) }
-                score(.guest, u)
-            }
-            .frame(height: 28 * u)
-
-            HStack {
-                timeouts(.home, u)
-                Spacer(minLength: 0)
-                timeouts(.guest, u)
-            }
-            .frame(height: 5 * u)
-
-            infoStrip(u)
-                .frame(height: 8 * u)
-        }
-        .padding(.horizontal, 5 * u)
-        .padding(.vertical, 2 * u)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 6 * u).fill(Scoped.panel))
-    }
+    // MARK: Clock
 
     private func clock(_ u: CGFloat) -> some View {
         TimelineView(ClockSchedule(clock: state.clock)) { context in
-            SegmentText(text: Scoped.clockText(state.clock.remaining(at: context.date)), color: Scoped.amber, size: 32 * u)
+            let text = Theme.clockText(state.clock.remaining(at: context.date))
+            // A fourth digit ("10:00") needs a slightly smaller clock to fit.
+            let digitCount = text.filter(\.isNumber).count
+            SegmentText(text: text, color: Theme.clock, size: (digitCount > 3 ? 44 : 54) * u)
+                .frame(maxHeight: .infinity)
+        }
+        .padding(.top, 2 * u)
+        .tappable(isInteractive, label: state.clock.isRunning ? "Stop clock" : "Start clock") {
+            onCommand?(.toggleClock)
+        }
+        .longPressMenu(isInteractive) {
+            Button("Reset to Period Length", systemImage: "arrow.counterclockwise") {
+                onCommand?(.setClock(state.settings.periodSeconds))
+            }
+            Button("Add 1 Minute", systemImage: "plus") { onCommand?(.adjustClock(60)) }
+            Button("Subtract 1 Minute", systemImage: "minus") { onCommand?(.adjustClock(-60)) }
+            Button("Add 10 Seconds", systemImage: "plus") { onCommand?(.adjustClock(10)) }
+            Button("Subtract 10 Seconds", systemImage: "minus") { onCommand?(.adjustClock(-10)) }
+            Button("Sound Horn", systemImage: "megaphone") { onCommand?(.horn) }
         }
     }
 
-    private func bonus(_ side: TeamSide, _ u: CGFloat) -> some View {
-        let lit = state.inBonus(side) && state.mode == .game
+    // MARK: Fouls
+
+    private func fouls(_ side: TeamSide, _ u: CGFloat) -> some View {
+        let value = state[side].fouls
+        let showFouls = state.settings.showFouls
+        let stat = state.settings.sideStat
         return VStack(spacing: 1.5 * u) {
-            Triangle(pointsLeft: side == .home)
-                .fill(lit ? Scoped.led : Scoped.led.opacity(Scoped.ghostOpacity))
-                .frame(width: 6 * u, height: 8 * u)
-                .shadow(color: lit ? Scoped.led.opacity(0.7) : .clear, radius: 1.5 * u)
-            label("BONUS", u)
+            label(stat.label, size: 7 * u)
+            SegmentText(text: Theme.digits(value, width: value > 9 ? 2 : 1), color: Theme.color(for: side), size: 22 * u)
+            Text("BONUS")
+                .font(.system(size: 4.5 * u, weight: .heavy))
+                .fontWidth(.condensed)
+                .foregroundStyle(state.inBonus(side) ? Theme.clock : .clear)
         }
-        .frame(width: 14 * u)
-        .opacity(state.mode == .game ? 1 : 0)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(lit ? "\(state[side].name) in the bonus" : "")
+        .frame(width: 30 * u)
+        .padding(.top, 3 * u)
+        .opacity(showFouls ? 1 : 0)
+        .tappable(isInteractive && showFouls, label: "\(state[side].name) \(stat.title) \(value). Add one") {
+            onCommand?(.foul(side, 1))
+        }
+        .longPressMenu(isInteractive && showFouls) {
+            Button("Add 1", systemImage: "plus") { onCommand?(.foul(side, 1)) }
+            Button("Subtract 1", systemImage: "minus") { onCommand?(.foul(side, -1)) }
+            Menu("Track Something Else", systemImage: "arrow.triangle.2.circlepath") {
+                ForEach(SideStat.allCases) { option in
+                    Button(option.title) { onCommand?(.setSideStat(option)) }
+                }
+            }
+        }
     }
 
-    private func teamName(_ name: String, _ u: CGFloat) -> some View {
-        Text(name.uppercased())
-            .font(.system(size: 12 * u, weight: .black, design: .default))
+    // MARK: Names & period
+
+    private func teamName(_ side: TeamSide, _ u: CGFloat) -> some View {
+        Text(state[side].name)
+            .font(.system(size: 9 * u, weight: .bold))
             .fontWidth(.condensed)
             .foregroundStyle(.white)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
-            .frame(width: 52 * u)
+            .frame(width: 60 * u)
     }
 
     @ViewBuilder
-    private func centerBlock(_ u: CGFloat) -> some View {
-        if state.mode == .practice {
-            VStack(spacing: 1 * u) {
-                label("PRACTICE", u)
-                Text(state.drillName.isEmpty ? "DRILL" : state.drillName.uppercased())
-                    .font(.segment(5 * u))
-                    .foregroundStyle(Scoped.amber)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+    private func centerLabel(_ u: CGFloat) -> some View {
+        Group {
+            if state.mode == .practice {
+                Text(state.drillName.isEmpty ? "PRACTICE" : state.drillName.uppercased())
+            } else {
+                Text(state.periodLabel)
             }
-            .frame(width: 40 * u)
-        } else {
-            VStack(spacing: 1 * u) {
-                label(state.isOvertime ? "OVERTIME" : "PERIOD", u)
-                HStack(spacing: 2.2 * u) {
-                    ForEach(1...max(state.settings.periodCount, 1), id: \.self) { number in
-                        VStack(spacing: 0.6 * u) {
-                            let lit = state.period >= number
-                            Circle()
-                                .fill(lit ? Scoped.led : Scoped.led.opacity(Scoped.ghostOpacity))
-                                .frame(width: 3.2 * u, height: 3.2 * u)
-                                .shadow(color: lit ? Scoped.led.opacity(0.8) : .clear, radius: 1 * u)
-                            Text("\(number)")
-                                .font(.system(size: 3.2 * u, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                }
-                if state.settings.showPossession {
-                    HStack(spacing: 6 * u) {
-                        possessionArrow(.home, u)
-                        possessionArrow(.guest, u)
-                    }
-                }
-            }
-            .frame(width: 40 * u)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Period \(state.period)")
+        }
+        .font(.system(size: 8 * u, weight: .bold))
+        .fontWidth(.condensed)
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .minimumScaleFactor(0.4)
+        .frame(width: 30 * u)
+        .tappable(isInteractive && state.mode == .game, label: "\(state.periodLabel). Next period") {
+            onCommand?(.nextPeriod)
+        }
+        .longPressMenu(isInteractive && state.mode == .game) {
+            Button("Next Period", systemImage: "chevron.right") { onCommand?(.nextPeriod) }
+            Button("Previous Period", systemImage: "chevron.left") { onCommand?(.previousPeriod) }
         }
     }
 
-    private func possessionArrow(_ side: TeamSide, _ u: CGFloat) -> some View {
-        let lit = state.possession == side
-        return Triangle(pointsLeft: side == .home)
-            .fill(lit ? Scoped.amber : Scoped.amber.opacity(Scoped.ghostOpacity))
-            .frame(width: 2.6 * u, height: 3 * u)
-            .shadow(color: lit ? Scoped.amber.opacity(0.7) : .clear, radius: 1 * u)
-    }
+    // MARK: Scores
 
     private func score(_ side: TeamSide, _ u: CGFloat) -> some View {
         let value = state[side].score
         let flashing = flashingSide == side
-        return SegmentText(text: Scoped.digits(value, width: value > 99 ? 3 : 2), color: Scoped.led, size: 30 * u)
-            .scaleEffect(flashing ? 1.08 : 1)
-            .brightness(flashing ? 0.25 : 0)
-            .accessibilityLabel("\(state[side].name) \(value)")
-    }
-
-    private func fouls(_ side: TeamSide, _ u: CGFloat) -> some View {
-        let value = state[side].fouls
-        return VStack(spacing: 0.5 * u) {
-            label("FOULS", u)
-            SegmentText(text: Scoped.digits(value, width: value > 9 ? 2 : 1), color: Scoped.foulGreen, size: 15 * u)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(state[side].name) fouls \(value)")
+        // Three digits only when needed, shrunk so they still fit the half.
+        let wide = value > 99
+        return SegmentText(text: Theme.digits(value, width: wide ? 3 : 2), color: Theme.color(for: side), size: (wide ? 40 : 52) * u)
+            .scaleEffect(flashing ? 1.06 : 1)
+            .brightness(flashing ? 0.2 : 0)
+            .frame(width: 60 * u)
+            .tappable(isInteractive, label: "\(state[side].name) \(value). Add 1 point") {
+                onCommand?(.points(side, 1))
+            }
+            .longPressMenu(isInteractive) {
+                Button("Add 2 Points", systemImage: "plus") { onCommand?(.points(side, 2)) }
+                Button("Add 3 Points", systemImage: "plus") { onCommand?(.points(side, 3)) }
+                Button("Subtract 1 Point", systemImage: "minus") { onCommand?(.points(side, -1)) }
+                Button("Call Timeout", systemImage: "hand.raised") { onCommand?(.timeout(side)) }
+            }
     }
 
     @ViewBuilder
-    private func timeouts(_ side: TeamSide, _ u: CGFloat) -> some View {
-        if state.settings.showTimeouts && state.mode == .game {
-            HStack(spacing: 1.2 * u) {
-                label("T.O.", u)
-                ForEach(0..<state.settings.timeoutsPerGame, id: \.self) { index in
-                    let lit = index < state[side].timeoutsLeft
-                    Circle()
-                        .fill(lit ? Scoped.amber : Scoped.amber.opacity(Scoped.ghostOpacity))
-                        .frame(width: 2.2 * u, height: 2.2 * u)
+    private func possession(_ u: CGFloat) -> some View {
+        let show = state.settings.showPossession && state.mode == .game
+        HStack(spacing: 5 * u) {
+            arrow(.home, u)
+            arrow(.guest, u)
+        }
+        .frame(width: 30 * u)
+        .opacity(show ? 1 : 0)
+        .tappable(isInteractive && show, label: "Possession arrow. Switch") {
+            onCommand?(.togglePossession)
+        }
+    }
+
+    private func arrow(_ side: TeamSide, _ u: CGFloat) -> some View {
+        let lit = state.possession == side
+        return Triangle(pointsLeft: side == .home)
+            .fill(lit ? Theme.clock : Theme.clock.opacity(Theme.ghostOpacity))
+            .frame(width: 5 * u, height: 6 * u)
+    }
+
+    // MARK: Bottom strip
+
+    /// Timeouts left on each side; timeout countdown, coach message or top scorer in the middle.
+    private func bottomStrip(_ u: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            timeouts(.home, u)
+            Group {
+                if let timeout = state.timeout {
+                    TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                        let left = max(0, Int(timeout.endsAt.timeIntervalSince(context.date).rounded(.up)))
+                        stripText("TIMEOUT \(state[timeout.side].name.uppercased()) · \(left)", color: Theme.amber, u)
+                    }
+                } else if !state.message.isEmpty {
+                    stripText(state.message.uppercased(), color: Theme.amber, u)
+                } else {
+                    Color.clear
                 }
             }
-            .frame(width: 48 * u)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(state[side].name) timeouts left \(state[side].timeoutsLeft)")
+            .frame(maxWidth: .infinity)
+            timeouts(.guest, u)
         }
     }
 
-    /// Bottom message line: timeout countdown, then coach message, then top scorer.
-    @ViewBuilder
-    private func infoStrip(_ u: CGFloat) -> some View {
-        if let timeout = state.timeout {
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                let left = max(0, Int(timeout.endsAt.timeIntervalSince(context.date).rounded(.up)))
-                stripText("TIMEOUT \(state[timeout.side].name.uppercased())  \(left)", u)
+    private func timeouts(_ side: TeamSide, _ u: CGFloat) -> some View {
+        let show = state.settings.showTimeouts
+        return HStack(spacing: 1.5 * u) {
+            ForEach(0..<state.settings.timeoutsPerGame, id: \.self) { index in
+                Circle()
+                    .fill(index < state[side].timeoutsLeft ? Theme.color(for: side) : Theme.color(for: side).opacity(Theme.ghostOpacity * 2))
+                    .frame(width: 2.4 * u, height: 2.4 * u)
             }
-        } else if !state.message.isEmpty {
-            stripText(state.message.uppercased(), u)
-        } else if state.settings.showTopScorer, state.mode == .game, let top = state.topScorer {
-            stripText("TOP  #\(top.number) \(top.name.uppercased())  \(top.points) PTS", u)
-        } else {
-            Color.clear
         }
+        .frame(width: 30 * u)
+        .opacity(show ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(show ? "\(state[side].name) timeouts left \(state[side].timeoutsLeft)" : "")
     }
 
-    private func stripText(_ text: String, _ u: CGFloat) -> some View {
+    private func stripText(_ text: String, color: Color, _ u: CGFloat) -> some View {
         Text(text)
-            .font(.segment(6.5 * u))
-            .foregroundStyle(Scoped.amber)
-            .shadow(color: Scoped.amber.opacity(0.5), radius: 0.8 * u)
+            .font(.system(size: 5 * u, weight: .bold))
+            .fontWidth(.condensed)
+            .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
-            .frame(maxWidth: .infinity)
     }
 
-    private func label(_ text: String, _ u: CGFloat) -> some View {
+    private func label(_ text: String, size: CGFloat) -> some View {
         Text(text)
-            .font(.system(size: 3.6 * u, weight: .heavy))
+            .font(.system(size: size, weight: .bold))
+            .fontWidth(.condensed)
             .foregroundStyle(.white)
             .lineLimit(1)
             .fixedSize()
     }
+}
 
-    private func brandBadge(_ u: CGFloat) -> some View {
-        HStack(spacing: 1.2 * u) {
-            ScopedBallMark(color: Scoped.amber.opacity(0.7))
-                .frame(height: 2.8 * u)
-            Text("SCOPED")
-                .font(.segment(3.2 * u))
-                .foregroundStyle(Scoped.amber.opacity(0.7))
+private extension View {
+    /// Adds a long-press menu of extra options when the board is interactive.
+    @ViewBuilder
+    func longPressMenu<Items: View>(_ enabled: Bool, @ViewBuilder items: () -> Items) -> some View {
+        if enabled {
+            contextMenu(menuItems: items)
+        } else {
+            self
         }
-        .accessibilityHidden(true)
+    }
+
+    /// Makes a scoreboard element a tap shortcut when the board is interactive.
+    @ViewBuilder
+    func tappable(_ enabled: Bool, label: String, action: @escaping () -> Void) -> some View {
+        if enabled {
+            self
+                .contentShape(.rect)
+                .onTapGesture(perform: action)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default) { action() }
+        } else {
+            self
+        }
     }
 }
 
-/// Solid arrow used for the bonus and possession indicators.
+/// Solid arrow used for the possession indicator.
 struct Triangle: Shape {
     var pointsLeft: Bool
 
@@ -276,9 +307,6 @@ struct Triangle: Shape {
     state.guest.fouls = 7
     state.period = 3
     state.possession = .guest
-    state.clock = GameClock(remaining: 9 * 60 + 30)
+    state.clock = GameClock(remaining: 7 * 60 + 30)
     return ScoreboardView(state: state)
-        .padding()
-        .background(Scoped.background)
-        .onAppear { Scoped.registerFonts() }
 }

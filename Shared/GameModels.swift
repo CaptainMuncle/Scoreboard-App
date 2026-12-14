@@ -12,7 +12,7 @@ nonisolated struct TeamState: Codable, Equatable, Sendable {
     var name: String
     var score = 0
     var fouls = 0
-    var timeoutsLeft = 5
+    var timeoutsLeft = 2
 }
 
 // MARK: - Clock
@@ -59,13 +59,45 @@ nonisolated struct ScoreFlash: Codable, Equatable, Sendable {
     var points: Int
 }
 
+// MARK: - Side stat
+
+/// What the number beside each score counts. Fouls drive the bonus arrow; the others
+/// are hustle stats a coach can track during drills and scrimmages.
+nonisolated enum SideStat: String, Codable, CaseIterable, Sendable, Identifiable {
+    case fouls, rebounds, steals, transitionLayups, paintTouches
+
+    var id: String { rawValue }
+
+    /// Short label for the board and buttons.
+    var label: String {
+        switch self {
+        case .fouls: "FOUL"
+        case .rebounds: "REB"
+        case .steals: "STL"
+        case .transitionLayups: "TRANS"
+        case .paintTouches: "PAINT"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .fouls: "Fouls"
+        case .rebounds: "Rebounds"
+        case .steals: "Steals"
+        case .transitionLayups: "Transition Layups"
+        case .paintTouches: "Paint Touches"
+        }
+    }
+}
+
 // MARK: - Settings
 
 nonisolated struct GameSettings: Codable, Equatable, Sendable {
     var periodMinutes: Double = 8
     var periodCount = 4
     var overtimeMinutes: Double = 2
-    var timeoutsPerGame = 5
+    /// Two per game, and refilled at the start of every practice drill.
+    var timeoutsPerGame = 2
     var timeoutSeconds = 60
     var bonusFouls = 7
     var resetFoulsAtHalf = true
@@ -73,7 +105,10 @@ nonisolated struct GameSettings: Codable, Equatable, Sendable {
     var showFouls = true
     var showTimeouts = true
     var showPossession = true
-    var showTopScorer = false
+    /// Optional so older saved games (without this setting) still load; nil means fouls.
+    var sideStatChoice: SideStat?
+
+    var sideStat: SideStat { sideStatChoice ?? .fouls }
 
     var periodSeconds: TimeInterval { periodMinutes * 60 }
 }
@@ -82,61 +117,16 @@ nonisolated enum SessionMode: String, Codable, CaseIterable, Sendable {
     case game, practice
 }
 
-// MARK: - Player stats
-
-nonisolated enum StatKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case freeThrow, twoPointer, threePointer, rebound, assist, steal, block, turnover, foul
-
-    var id: String { rawValue }
-
-    var shortLabel: String {
-        switch self {
-        case .freeThrow: "FT"
-        case .twoPointer: "2PT"
-        case .threePointer: "3PT"
-        case .rebound: "REB"
-        case .assist: "AST"
-        case .steal: "STL"
-        case .block: "BLK"
-        case .turnover: "TO"
-        case .foul: "FOUL"
-        }
-    }
-
-    /// Points added to the team score when this stat is recorded.
-    var points: Int {
-        switch self {
-        case .freeThrow: 1
-        case .twoPointer: 2
-        case .threePointer: 3
-        default: 0
-        }
-    }
-}
-
-nonisolated struct Player: Codable, Identifiable, Equatable, Sendable {
-    var id = UUID()
-    var number: String
-    var name: String
-    var stats: [String: Int] = [:]
-
-    subscript(kind: StatKind) -> Int {
-        get { stats[kind.rawValue, default: 0] }
-        set { stats[kind.rawValue] = max(0, newValue) }
-    }
-
-    var points: Int {
-        StatKind.allCases.reduce(0) { $0 + self[$1] * $1.points }
-    }
-}
-
 // MARK: - Commands
 
 /// Every change to a game goes through one of these commands, whether it comes from
 /// the phone UI, the Apple Watch, or a Siri / Action Button shortcut.
 nonisolated enum ScoreCommand: Codable, Equatable, Sendable {
     case points(TeamSide, Int)
+    /// Adds to the side stat (fouls, rebounds, steals… whichever is chosen).
     case foul(TeamSide, Int)
+    /// Switches what the side stat counts and starts both teams back at zero.
+    case setSideStat(SideStat)
     case timeout(TeamSide)
     case endTimeout
     case toggleClock
@@ -148,7 +138,6 @@ nonisolated enum ScoreCommand: Codable, Equatable, Sendable {
     case previousPeriod
     case togglePossession
     case horn
-    case stat(playerID: UUID, kind: StatKind, delta: Int)
     case message(String)
     case loadDrill(name: String, seconds: TimeInterval)
     case resetGame
@@ -158,7 +147,7 @@ nonisolated enum ScoreCommand: Codable, Equatable, Sendable {
     /// unexpectedly restarts or rewinds the game clock.
     var isUndoable: Bool {
         switch self {
-        case .points, .foul, .timeout, .nextPeriod, .previousPeriod, .togglePossession, .stat, .resetGame:
+        case .points, .foul, .timeout, .nextPeriod, .previousPeriod, .togglePossession, .resetGame:
             true
         default:
             false
@@ -178,7 +167,7 @@ nonisolated enum ScoreCommand: Codable, Equatable, Sendable {
 
 nonisolated struct GameState: Codable, Equatable, Sendable {
     var home = TeamState(name: "HOME")
-    var guest = TeamState(name: "GUEST")
+    var guest = TeamState(name: "AWAY")
     var period = 1
     var clock = GameClock(remaining: 8 * 60)
     var possession: TeamSide?
@@ -188,7 +177,6 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
     var mode = SessionMode.game
     var hornCount = 0
     var scoreFlash: ScoreFlash?
-    var roster: [Player] = []
     var settings = GameSettings()
 
     subscript(side: TeamSide) -> TeamState {
@@ -198,14 +186,16 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
 
     /// A team is "in the bonus" once the opponent reaches the foul limit.
     func inBonus(_ side: TeamSide) -> Bool {
-        self[side.other].fouls >= settings.bonusFouls
+        settings.sideStat == .fouls && self[side.other].fouls >= settings.bonusFouls
+    }
+
+    /// "Q1"–"Q4" for quarters, "H1"/"H2" for halves, "OT" after regulation.
+    var periodLabel: String {
+        if isOvertime { return "OT" }
+        return "\(settings.periodCount == 2 ? "H" : "Q")\(period)"
     }
 
     var isOvertime: Bool { period > settings.periodCount }
-
-    var topScorer: Player? {
-        roster.filter { $0.points > 0 }.max { $0.points < $1.points }
-    }
 
     mutating func apply(_ command: ScoreCommand, at now: Date = .now) {
         switch command {
@@ -217,12 +207,18 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
             self[side].fouls = max(0, self[side].fouls + amount)
 
         case .timeout(let side):
-            clock.stop(at: now)
+            // The practice clock keeps running through timeouts; game clocks stop.
+            if mode == .game { clock.stop(at: now) }
             if self[side].timeoutsLeft > 0 { self[side].timeoutsLeft -= 1 }
             timeout = TimeoutState(side: side, endsAt: now.addingTimeInterval(TimeInterval(settings.timeoutSeconds)))
 
         case .endTimeout:
             timeout = nil
+
+        case .setSideStat(let stat):
+            settings.sideStatChoice = stat
+            home.fouls = 0
+            guest.fouls = 0
 
         case .toggleClock:
             if clock.isRunning { clock.stop(at: now) } else { startClock(at: now) }
@@ -241,7 +237,7 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
 
         case .nextPeriod:
             period += 1
-            let isHalftime = settings.resetFoulsAtHalf && period == settings.periodCount / 2 + 1
+            let isHalftime = settings.resetFoulsAtHalf && settings.sideStat == .fouls && period == settings.periodCount / 2 + 1
             if isHalftime || period == settings.periodCount + 1 {
                 home.fouls = 0
                 guest.fouls = 0
@@ -259,18 +255,6 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
         case .horn:
             hornCount += 1
 
-        case .stat(let id, let kind, let delta):
-            guard let index = roster.firstIndex(where: { $0.id == id }) else { return }
-            let before = roster[index][kind]
-            roster[index][kind] = before + delta
-            let applied = roster[index][kind] - before
-            guard applied != 0 else { return }
-            if kind.points > 0 {
-                apply(.points(.home, kind.points * applied), at: now)
-            } else if kind == .foul {
-                apply(.foul(.home, applied), at: now)
-            }
-
         case .message(let text):
             message = text
 
@@ -278,18 +262,20 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
             mode = .practice
             drillName = name
             clock = GameClock(remaining: seconds)
+            timeout = nil
+            // Every drill starts with a fresh set of timeouts.
+            home.timeoutsLeft = settings.timeoutsPerGame
+            guest.timeoutsLeft = settings.timeoutsPerGame
 
         case .resetGame:
             let keptSettings = settings
             let keptNames = (home.name, guest.name)
-            let keptRoster = roster.map { Player(id: $0.id, number: $0.number, name: $0.name) }
             self = GameState()
             settings = keptSettings
             home.name = keptNames.0
             guest.name = keptNames.1
             home.timeoutsLeft = keptSettings.timeoutsPerGame
             guest.timeoutsLeft = keptSettings.timeoutsPerGame
-            roster = keptRoster
             clock = GameClock(remaining: keptSettings.periodSeconds)
 
         case .undo:

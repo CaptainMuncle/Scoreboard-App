@@ -1,102 +1,151 @@
 import SwiftUI
 import UIKit
 
+enum AppTab: String, Hashable {
+    /// The five tabs: Film (games list), Replay, Stats, Players, Team.
+    case games, replay, stats, players, team
+    /// Older places, now opened from the Team tab (kept so existing links keep working).
+    case game, practice, settings
+
+    /// Debug builds can open on a chosen tab with the launch argument `-startTab replay`.
+    static var initial: AppTab {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "startTab"), let tab = AppTab(rawValue: name) { return tab }
+        #endif
+        return .replay
+    }
+}
+
 struct ControllerRootView: View {
     @State private var store = GameStore.shared
-    @State private var pocketMode = false
+    @State private var tab = AppTab.initial
+    @State private var teamPath: [TeamRoute] = []
+    @State private var teamCover: TeamRoute?
     @AppStorage("keepAwake") private var keepAwake = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TabView {
-            Tab("Game", systemImage: "sportscourt.fill") {
-                NavigationStack {
-                    GameControlView(store: store, pocketMode: $pocketMode)
-                }
+        TabView(selection: $tab) {
+            Tab("Film", systemImage: "viewfinder", value: .games) {
+                GamesHomeView()
             }
-            Tab("Stats", systemImage: "list.number") {
-                StatsView(store: store)
+            Tab("Replay", systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .replay) {
+                ReplayTab(tab: $tab)
             }
-            Tab("Practice", systemImage: "stopwatch.fill") {
-                PracticeView(store: store)
+            Tab("Stats", systemImage: "rectangle.split.3x1", value: .stats) {
+                StatsTab(tab: $tab)
             }
-            Tab("Settings", systemImage: "gearshape.fill") {
-                SettingsView(store: store)
+            Tab("Players", systemImage: "person.crop.rectangle.stack", value: .players) {
+                PlayersTab()
+            }
+            Tab("Team", systemImage: "person.2.fill", value: .team) {
+                TeamTab(store: store, tab: $tab, path: $teamPath, cover: $teamCover)
+            }
+        }
+        .tint(Theme.accent)
+        .onChange(of: tab) { _, new in
+            // old destinations now live under Team
+            switch new {
+            case .game: tab = .team; teamPath = [.scoreboard]
+            case .practice: tab = .team; teamCover = .practice
+            case .settings: tab = .team; teamCover = .settings
+            default: break
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: store.actionCount)
-        .fullScreenCover(isPresented: $pocketMode) {
-            PocketModeView(store: store)
-        }
         .task { store.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                // The iPad link pauses when the phone is locked; reconnect and resync on return.
-                store.board.restart()
-                store.broadcast()
+                // iOS pauses the iPad link while the phone is locked; repair it on return.
+                store.board.resume()
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = keepAwake }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = keepAwake
+            ScopedFonts.register()
+            if [.game, .practice, .settings].contains(tab) {
+                let start = tab
+                tab = .team
+                if start == .game { teamPath = [.scoreboard] } else { teamCover = start == .practice ? .practice : .settings }
+            }
+        }
         .onChange(of: keepAwake) { _, value in UIApplication.shared.isIdleTimerDisabled = value }
     }
 }
 
-// MARK: - Game tab
+// MARK: - Game tab (home)
 
+/// One screen, no scrolling: a live board you control by tapping, then Stats and Practice.
 struct GameControlView: View {
     let store: GameStore
-    @Binding var pocketMode: Bool
+    @Binding var tab: AppTab
 
     @State private var showingClockEditor = false
     @State private var showingMessages = false
     @State private var showingBoards = false
-    @AppStorage("showBoardPreview") private var showBoardPreview = false
+    @State private var confirmingNewGame = false
+    @State private var showingTracker = false
 
     private var state: GameState { store.state }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                ConnectionStrip(store: store) { showingBoards = true }
+        VStack(spacing: 10) {
+            ScoreboardView(state: state) { store.send($0) }
+                .aspectRatio(1.5, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.12)))
+                // The board gets its full width first; the cards below share what's left.
+                .layoutPriority(1)
 
-                if showBoardPreview {
-                    ScoreboardView(state: state)
-                }
+            quickButtons
 
-                if let timeout = state.timeout {
-                    timeoutBanner(timeout)
-                }
-
-                clockPanel
-
-                HStack(alignment: .top, spacing: 12) {
-                    TeamControlCard(store: store, side: .home)
-                    TeamControlCard(store: store, side: .guest)
-                }
-
-                quickActions
+            if let timeout = state.timeout {
+                timeoutBanner(timeout)
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
+
+            // advanced stats from the camera tracker, right under the board
+            ScoreboardStatsCard()
+                .fixedSize(horizontal: false, vertical: true)
+
+            PracticeSummaryCard(store: store) { tab = .practice }
         }
-        .background(Scoped.background)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: 8) {
-                    ScopedBallMark().frame(height: 22)
-                    Text("SCOPED").font(.segment(22)).foregroundStyle(Scoped.amber)
-                }
-                .fixedSize()
+                ConnectionIcons(store: store) { showingBoards = true }
             }
-            .sharedBackgroundVisibility(.hidden)
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Pocket Mode", systemImage: "lock.iphone") { pocketMode = true }
+            ToolbarItem(placement: .principal) {
+                Text("Scoreboard").font(.headline)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { store.undo() }
+                    .disabled(!store.canUndo)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
-                    Toggle("Show Board Preview", systemImage: "rectangle.on.rectangle", isOn: $showBoardPreview)
-                    Button("Connect Scoreboard", systemImage: "ipad.landscape") { showingBoards = true }
-                    Button("Message on Board", systemImage: "text.bubble") { showingMessages = true }
+                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+                    Divider()
+                    Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
+                    Button("Message on Board…", systemImage: "text.bubble") { showingMessages = true }
+                    Button("Sound Horn", systemImage: "megaphone") { store.send(.horn) }
+                    Button("Switch Possession Arrow", systemImage: "arrow.left.arrow.right") { store.send(.togglePossession) }
+                    Button("Scoreboard Connection…", systemImage: "ipad.landscape") { showingBoards = true }
+                    Divider()
+                    Button("New Game", systemImage: "arrow.counterclockwise", role: .destructive) { confirmingNewGame = true }
                 }
             }
+        }
+        .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
+            Button("New Game", role: .destructive) { store.newGame() }
+        } message: {
+            Text("Clears scores, fouls and timeouts. Keeps team names and settings.")
         }
         .sheet(isPresented: $showingClockEditor) {
             ClockEditorView(store: store)
@@ -106,101 +155,85 @@ struct GameControlView: View {
             NavigationStack { MessageComposer(store: store) }
                 .presentationDetents([.medium, .large])
         }
+        .fullScreenCover(isPresented: $showingTracker) {
+            TrackingScreen()
+        }
         .sheet(isPresented: $showingBoards) {
             BoardPickerView(link: store.board)
                 .presentationDetents([.medium])
         }
     }
 
-    // MARK: Clock
-
-    private var clockPanel: some View {
-        VStack(spacing: 12) {
-            HStack {
-                periodStepper
-                Spacer()
-                Button("Horn", systemImage: "megaphone.fill") { store.send(.horn) }
-                    .buttonStyle(.bordered)
-                    .tint(Scoped.led)
-            }
-
-            Button {
-                store.send(.toggleClock)
-            } label: {
-                TimelineView(ClockSchedule(clock: state.clock)) { context in
-                    SegmentText(text: Scoped.clockText(state.clock.remaining(at: context.date)), size: 76)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Starts or stops the game clock")
-            .contextMenu {
-                Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
-                Button("Reset to Period Length", systemImage: "arrow.counterclockwise") {
-                    store.send(.setClock(state.settings.periodSeconds))
-                }
-            }
-
-            Button {
-                store.send(.toggleClock)
-            } label: {
-                Label(state.clock.isRunning ? "STOP" : "START", systemImage: state.clock.isRunning ? "pause.fill" : "play.fill")
-                    .font(.title2.weight(.black))
-                    .frame(maxWidth: .infinity, minHeight: 54)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(state.clock.isRunning ? Scoped.stop : Scoped.go)
-
+    /// Two rows: +2 / +3, then the side stat and a timeout, for each team.
+    /// (Tapping a score on the board already gives +1.)
+    private var quickButtons: some View {
+        VStack(spacing: 6) {
             HStack(spacing: 6) {
-                adjust("−1:00", -60)
-                adjust("−10", -10)
-                adjust("−1", -1)
-                adjust("+1", 1)
-                adjust("+10", 10)
-                adjust("+1:00", 60)
+                points(2, .home)
+                points(3, .home)
+                points(2, .guest)
+                points(3, .guest)
             }
-            Button("Set Clock…", systemImage: "clock.badge") { showingClockEditor = true }
-                .font(.footnote)
+            HStack(spacing: 6) {
+                statButton(.home)
+                timeoutButton(.home)
+                statButton(.guest)
+                timeoutButton(.guest)
+            }
         }
-        .padding()
-        .background(Scoped.panel, in: .rect(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.08)))
     }
 
-    private var periodStepper: some View {
-        HStack(spacing: 4) {
-            Button("Previous Period", systemImage: "chevron.left") { store.send(.previousPeriod) }
-                .labelStyle(.iconOnly)
-                .disabled(state.period <= 1)
-            VStack(spacing: 0) {
-                Text(state.mode == .practice ? "DRILL" : (state.isOvertime ? "OT" : "PERIOD"))
-                    .font(.caption2.weight(.heavy))
-                    .foregroundStyle(.secondary)
-                if state.mode == .practice {
-                    Text(state.drillName.isEmpty ? "—" : state.drillName)
-                        .font(.segment(18))
-                        .foregroundStyle(Scoped.amber)
-                        .lineLimit(1)
-                } else {
-                    SegmentText(text: String(state.period), color: Scoped.led, size: 26)
-                }
+    private func statButton(_ side: TeamSide) -> some View {
+        let stat = state.settings.sideStat
+        return Button {
+            store.send(.foul(side, 1))
+        } label: {
+            HStack(spacing: 4) {
+                Text(stat.label).font(.subheadline.weight(.heavy))
+                Text("\(state[side].fouls)").font(.subheadline.monospacedDigit()).opacity(0.7)
             }
-            .frame(minWidth: 56)
-            Button("Next Period", systemImage: "chevron.right") { store.send(.nextPeriod) }
-                .labelStyle(.iconOnly)
-                .disabled(state.mode == .practice)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .foregroundStyle(Theme.color(for: side))
         }
         .buttonStyle(.bordered)
+        .tint(Theme.color(for: side))
+        .contextMenu {
+            Button("Subtract 1", systemImage: "minus") { store.send(.foul(side, -1)) }
+        }
+        .accessibilityLabel("\(state[side].name) \(stat.title), \(state[side].fouls). Add one")
     }
 
-    private func adjust(_ title: String, _ seconds: TimeInterval) -> some View {
-        Button(title) { store.send(.adjustClock(seconds)) }
-            .font(.footnote.monospacedDigit().weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
+    private func timeoutButton(_ side: TeamSide) -> some View {
+        Button {
+            store.send(.timeout(side))
+        } label: {
+            HStack(spacing: 4) {
+                Text("T.O.").font(.subheadline.weight(.heavy))
+                Text("\(state[side].timeoutsLeft)").font(.subheadline.monospacedDigit()).opacity(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .foregroundStyle(Theme.color(for: side))
+        }
+        .buttonStyle(.bordered)
+        .tint(Theme.color(for: side))
+        .disabled(state[side].timeoutsLeft == 0)
+        .accessibilityLabel("\(state[side].name) timeout, \(state[side].timeoutsLeft) left")
+    }
+
+    private func points(_ amount: Int, _ side: TeamSide) -> some View {
+        Button {
+            store.send(.points(side, amount))
+        } label: {
+            Text("+\(amount)")
+                .font(.headline.weight(.heavy))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .foregroundStyle(side == .home ? .black : .white)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(Theme.color(for: side))
+        .accessibilityLabel("\(state[side].name) plus \(amount)")
     }
 
     private func timeoutBanner(_ timeout: TimeoutState) -> some View {
@@ -214,179 +247,147 @@ struct GameControlView: View {
             Spacer()
             Button("End") { store.send(.endTimeout) }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.amber)
         }
-        .font(.headline)
-        .padding()
-        .background(Scoped.amber.opacity(0.18), in: .rect(cornerRadius: 16))
-    }
-
-    // MARK: Quick actions
-
-    private var quickActions: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button {
-                    store.undo()
-                } label: {
-                    Label("Undo", systemImage: "arrow.uturn.backward")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .disabled(!store.canUndo)
-
-                Button {
-                    store.send(.togglePossession)
-                } label: {
-                    Label(possessionTitle, systemImage: "arrow.left.arrow.right")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-
-                Button {
-                    showingMessages = true
-                } label: {
-                    Label("Message", systemImage: "text.bubble")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-            }
-            .buttonStyle(.bordered)
-            .labelStyle(.titleAndIcon)
-            .font(.subheadline.weight(.semibold))
-
-            if !store.lastAction.isEmpty {
-                Text(store.lastAction)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.opacity)
-            }
-        }
-    }
-
-    private var possessionTitle: String {
-        switch state.possession {
-        case .home: "◀ \(state.home.name)"
-        case .guest: "\(state.guest.name) ▶"
-        case nil: "Arrow"
-        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Theme.amber.opacity(0.18), in: .rect(cornerRadius: 14))
     }
 }
 
-// MARK: - Team card
+// MARK: - Home cards
 
-struct TeamControlCard: View {
-    let store: GameStore
-    let side: TeamSide
-
-    private var team: TeamState { store.state[side] }
+/// Rounded box with a tappable title row, used for the Stats and Practice sections.
+struct HomeCard<Content: View, Trailing: View>: View {
+    let title: String
+    let systemImage: String
+    var onOpen: () -> Void
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Text(team.name.uppercased())
-                    .font(.headline.weight(.black))
-                    .fontWidth(.condensed)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                if store.state.inBonus(side) {
-                    Text("BONUS")
-                        .font(.caption2.weight(.heavy))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Scoped.led, in: .capsule)
-                        .foregroundStyle(.black)
-                }
-            }
-
-            SegmentText(text: Scoped.digits(team.score), color: Scoped.led, size: 58)
-
-            HStack(spacing: 6) {
-                pointsButton(1)
-                pointsButton(2)
-                pointsButton(3)
-            }
-
-            Button("−1 point") { store.send(.points(side, -1)) }
-                .font(.caption.weight(.semibold))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(team.score == 0)
-
-            Divider().overlay(Color.white.opacity(0.1))
-
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("FOULS").font(.caption2.weight(.heavy)).foregroundStyle(.secondary)
-                Spacer()
-                SegmentText(text: Scoped.digits(team.fouls, width: 1), color: Scoped.foulGreen, size: 26)
+                Button(action: onOpen) {
+                    HStack {
+                        Label(title, systemImage: systemImage)
+                            .font(.headline)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                trailing
             }
-            HStack(spacing: 6) {
-                Button("Remove Foul", systemImage: "minus") { store.send(.foul(side, -1)) }
-                    .disabled(team.fouls == 0)
-                Button("Add Foul", systemImage: "plus") { store.send(.foul(side, 1)) }
+            content
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.panel, in: .rect(cornerRadius: 18))
+    }
+}
+
+struct PracticeSummaryCard: View {
+    let store: GameStore
+    var onOpen: () -> Void
+
+    var body: some View {
+        HomeCard(title: store.planName, systemImage: "stopwatch.fill", onOpen: onOpen) {
+            // Small start / next control instead of a big button.
+            Button(store.currentDrill == nil ? "Start Practice" : "Next Drill",
+                   systemImage: store.currentDrill == nil ? "play.fill" : "forward.fill") {
+                if store.currentDrill == nil { store.startPractice() } else { store.goToNextDrill() }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
-            .frame(maxWidth: .infinity)
-
-            Button {
-                store.send(.timeout(side))
-            } label: {
-                VStack(spacing: 2) {
-                    Text("TIMEOUT").font(.caption.weight(.heavy))
-                    Text("\(team.timeoutsLeft) left").font(.caption2).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
+            .buttonBorderShape(.circle)
+            .tint(Theme.go)
+            .disabled(store.drills.isEmpty || (store.currentDrill != nil && store.nextDrill == nil))
+        } content: {
+            if store.isOnBreak {
+                Text("Break · next drill starts when the clock hits 0:00")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.amber)
             }
-            .buttonStyle(.bordered)
-            .tint(Scoped.amber)
+            // Upcoming drills fill whatever room the screen has, without scrolling.
+            ViewThatFits(in: .vertical) {
+                ForEach(Array((1...10).reversed()), id: \.self) { count in
+                    VStack(spacing: 6) {
+                        ForEach(upcoming.prefix(count)) { drill in
+                            drillRow(drill)
+                        }
+                    }
+                }
+            }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(Scoped.panel, in: .rect(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.08)))
     }
 
-    private func pointsButton(_ points: Int) -> some View {
-        Button {
-            store.send(.points(side, points))
-        } label: {
-            Text("+\(points)")
-                .font(.title3.weight(.black))
-                .frame(maxWidth: .infinity, minHeight: 50)
+    /// The current drill (if any) followed by the ones after it.
+    private var upcoming: [Drill] {
+        guard let current = store.currentDrill, let index = store.drills.firstIndex(of: current) else {
+            return store.drills
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Scoped.led)
-        .accessibilityLabel("\(team.name) plus \(points)")
+        return Array(store.drills[index...])
+    }
+
+    private func drillRow(_ drill: Drill) -> some View {
+        let isCurrent = store.currentDrill?.id == drill.id && !store.isOnBreak
+        return HStack(spacing: 8) {
+            Text(store.startTime(of: drill).formatted(date: .omitted, time: .shortened))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(isCurrent ? Theme.clock : .secondary)
+                .frame(width: 64, alignment: .leading)
+            Text(drill.name)
+                .fontWeight(isCurrent ? .bold : .regular)
+                .lineLimit(1)
+            Spacer()
+            Text("\(Int(drill.minutes))").foregroundStyle(.secondary).monospacedDigit()
+        }
+        .font(.subheadline)
     }
 }
 
-// MARK: - Connection strip
+// MARK: - Connection icons
 
-struct ConnectionStrip: View {
+/// Watch and scoreboard status at the top left: green when connected.
+struct ConnectionIcons: View {
     let store: GameStore
     var onTapBoard: () -> Void
 
+    private var link: PeerLink { store.board }
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
+            Image(systemName: "applewatch")
+                .foregroundStyle(store.watch.isWatchReachable ? Theme.go : .gray)
+                .accessibilityLabel(store.watch.isWatchReachable ? "Watch connected" : "Watch not connected")
             Button(action: onTapBoard) {
-                chip(
-                    store.board.isConnected ? store.board.connectedNames.joined(separator: ", ") : "Connect Scoreboard",
-                    systemImage: "ipad.landscape",
-                    on: store.board.isConnected
-                )
+                Image(systemName: "ipad.landscape")
+                    .foregroundStyle(boardColor)
             }
-            .buttonStyle(.plain)
-            Spacer()
+            .accessibilityLabel(boardLabel)
+            .accessibilityHint("Shows scoreboard connection")
         }
+        .font(.body.weight(.semibold))
     }
 
-    private func chip(_ title: String, systemImage: String, on: Bool) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(on ? Scoped.go : Color.gray).frame(width: 7, height: 7)
-            Label(title, systemImage: systemImage)
-                .lineLimit(1)
-        }
-        .font(.caption.weight(.semibold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassEffect()
+    private var boardColor: Color {
+        if link.isConnected { return Theme.go }
+        if link.problem != nil { return Theme.stop }
+        if link.isConnecting { return Theme.amber }
+        return .gray
+    }
+
+    private var boardLabel: String {
+        if link.isConnected { return "Scoreboard connected" }
+        if link.problem != nil { return "Scoreboard connection problem" }
+        if link.isConnecting { return "Scoreboard connecting" }
+        return "Scoreboard not connected"
     }
 }
 
@@ -395,38 +396,45 @@ struct ConnectionStrip: View {
 struct BoardPickerView: View {
     let link: PeerLink
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
             List {
+                if let problem = link.problem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Theme.amber)
+                        Button("Open Settings", systemImage: "gear") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                }
+
                 Section {
                     if link.nearbyBoards.isEmpty {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text("Looking for scoreboards… Open SCOPED on your iPad.")
+                            Text("Looking for the scoreboard… Open Scoreboard on your iPad.")
                                 .foregroundStyle(.secondary)
                         }
                     }
                     ForEach(link.nearbyBoards, id: \.self) { name in
-                        Button {
-                            link.connect(toBoard: name)
-                        } label: {
-                            HStack {
-                                Label(name, systemImage: "ipad.landscape")
-                                Spacer()
-                                if link.connectedNames.contains(name) {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Scoped.go)
-                                }
-                            }
+                        HStack {
+                            Label(name, systemImage: "ipad.landscape")
+                            Spacer()
+                            statusView(link.boardStatuses[name] ?? .available)
+                                .font(.footnote)
                         }
                     }
+                } header: {
+                    Text("Scoreboards nearby")
                 } footer: {
-                    Text("Your iPhone remembers the board and reconnects automatically. Works without Wi-Fi.")
+                    Text("Your iPhone connects to the scoreboard on its own. No internet needed. Keep Wi-Fi and Bluetooth on, and turn off any VPN.")
                 }
-                if link.rememberedBoard != nil {
-                    Section {
-                        Button("Forget Scoreboard", role: .destructive) { link.forgetBoard() }
-                    }
+
+                Section {
+                    Button("Search Again", systemImage: "arrow.clockwise") { link.searchAgain() }
                 }
             }
             .navigationTitle("Scoreboard")
@@ -435,6 +443,24 @@ struct BoardPickerView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func statusView(_ status: PeerLink.BoardStatus) -> some View {
+        switch status {
+        case .connected:
+            Label("Connected", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Theme.go)
+        case .connecting:
+            HStack(spacing: 6) {
+                ProgressView()
+                Text("Connecting…")
+            }
+            .foregroundStyle(.secondary)
+        case .available:
+            Text("Waiting…")
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -528,44 +554,5 @@ struct FlowButtons: View {
             }
         }
         .padding(.vertical, 4)
-    }
-}
-
-// MARK: - Pocket mode
-
-/// A black, touch-proof screen so the phone can stay unlocked in a pocket
-/// (keeping the iPad link alive) while the coach runs the game from the watch.
-struct PocketModeView: View {
-    let store: GameStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var holding = false
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 18) {
-                TimelineView(ClockSchedule(clock: store.state.clock)) { context in
-                    SegmentText(text: Scoped.clockText(store.state.clock.remaining(at: context.date)), size: 54, glow: false)
-                }
-                HStack(spacing: 30) {
-                    SegmentText(text: Scoped.digits(store.state.home.score), color: Scoped.led, size: 40, glow: false)
-                    SegmentText(text: Scoped.digits(store.state.guest.score), color: Scoped.led, size: 40, glow: false)
-                }
-                Spacer().frame(height: 40)
-                Label("Press and hold to unlock", systemImage: "lock.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(holding ? 0.9 : 0.35))
-            }
-            .opacity(0.55)
-        }
-        .contentShape(.rect)
-        .onLongPressGesture(minimumDuration: 1.0) {
-            dismiss()
-        } onPressingChanged: { pressing in
-            holding = pressing
-        }
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
     }
 }

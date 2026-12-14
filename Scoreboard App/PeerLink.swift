@@ -1,271 +1,238 @@
 import Foundation
-import Network
+import MultipeerConnectivity
 import Observation
 
-/// Connects the controller iPhone to one or more scoreboard iPads over the local
-/// network or peer-to-peer Wi-Fi, so it works even in gyms without Wi-Fi.
+/// Connects the coach's iPhone to the scoreboard iPad using Apple's MultipeerConnectivity,
+/// which finds nearby devices and connects them over peer-to-peer Wi-Fi or Bluetooth.
+/// No internet, Wi-Fi network, or pairing step needed.
 ///
-/// The scoreboard advertises itself with Bonjour; the controller browses and connects
-/// to the board the coach picks (remembered for automatic reconnects).
+/// Kept deliberately simple: the iPad advertises and accepts anyone; the iPhone connects
+/// to every scoreboard it finds and reconnects on its own if the link drops.
+///
+/// Note: Apple marks MultipeerConnectivity deprecated in iOS 27 (it still works). It's used
+/// here because it's the most reliable zero-setup option for nearby devices.
 @Observable
-final class PeerLink {
+final class PeerLink: NSObject {
     enum Role { case controller, display }
 
-    static let serviceType = "_scoped-board._tcp"
+    enum BoardStatus: Equatable {
+        case available, connecting, connected
+    }
+
+    static let serviceType = "scoped-board"
 
     let role: Role
+
+    /// Scoreboards the controller can see, by name.
     private(set) var nearbyBoards: [String] = []
+    private(set) var boardStatuses: [String: BoardStatus] = [:]
     private(set) var connectedNames: [String] = []
+    private(set) var isConnecting = false
+    /// A plain-language problem to show (e.g. Local Network permission is off).
+    private(set) var problem: String?
+    private(set) var advertisedName: String?
+
     var isConnected: Bool { !connectedNames.isEmpty }
 
-    /// Called with each payload received from a peer.
+    /// Called with each game-state payload received from a peer.
     @ObservationIgnored var onReceive: ((Data) -> Void)?
-    /// Called whenever a new peer finishes connecting.
+    /// Called whenever a peer finishes connecting.
     @ObservationIgnored var onPeerConnected: (() -> Void)?
 
-    @ObservationIgnored private var displayName: String
-    @ObservationIgnored private var listener: NWListener?
-    @ObservationIgnored private var browser: NWBrowser?
-    @ObservationIgnored private var endpoints: [String: NWEndpoint] = [:]
-    @ObservationIgnored private var peers: [PeerConnection] = []
+    @ObservationIgnored private var peerID: MCPeerID
+    @ObservationIgnored private var session: MCSession
+    @ObservationIgnored private var advertiser: MCNearbyServiceAdvertiser?
+    @ObservationIgnored private var browser: MCNearbyServiceBrowser?
+    @ObservationIgnored private var found: [MCPeerID] = []
+    @ObservationIgnored private var connecting: Set<MCPeerID> = []
 
-    private static let rememberedBoardKey = "rememberedBoardName"
+    private static let permissionHelp = "Can't find nearby devices. Check that Local Network is on for Scoreboard (Settings → Privacy & Security → Local Network), Wi-Fi and Bluetooth are on, and any VPN is off."
 
     init(role: Role, displayName: String) {
         self.role = role
-        self.displayName = displayName
-    }
-
-    private static var parameters: NWParameters {
-        let parameters = NWParameters.tcp
-        parameters.includePeerToPeer = true
-        return parameters
+        peerID = MCPeerID(displayName: displayName)
+        session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
+        super.init()
+        session.delegate = self
     }
 
     // MARK: Lifecycle
 
+    /// Starts advertising (scoreboard) or searching (iPhone). Safe to call repeatedly.
     func start() {
-        stop()
         switch role {
-        case .display: startListening()
-        case .controller: startBrowsing()
+        case .display:
+            guard advertiser == nil else { return }
+            let advertiser = MCNearbyServiceAdvertiser(peer: peerID, discoveryInfo: nil, serviceType: Self.serviceType)
+            advertiser.delegate = self
+            advertiser.startAdvertisingPeer()
+            self.advertiser = advertiser
+            advertisedName = peerID.displayName
+        case .controller:
+            guard browser == nil else { return }
+            let browser = MCNearbyServiceBrowser(peer: peerID, serviceType: Self.serviceType)
+            browser.delegate = self
+            browser.startBrowsingForPeers()
+            self.browser = browser
         }
     }
 
-    func stop() {
-        listener?.cancel()
-        browser?.cancel()
-        listener = nil
-        browser = nil
-        peers.forEach { $0.close() }
-        peers = []
-        connectedNames = []
-    }
-
-    func restart() {
-        nearbyBoards = []
-        endpoints = [:]
+    /// Call when the app returns to the screen. iOS stops nearby discovery in the
+    /// background, so restart it and reconnect to anything that was lost.
+    func resume() {
+        stopDiscovery()
+        if role == .controller {
+            found = []
+            refresh()
+        }
         start()
     }
 
-    /// Renames this board on the network.
+    /// Searches from scratch (controller), keeping any working connection.
+    func searchAgain() {
+        problem = nil
+        resume()
+    }
+
+    /// Renames this scoreboard. Drops the current link; the iPhone reconnects automatically.
     func rename(to name: String) {
-        guard name != displayName else { return }
-        displayName = name
-        restart()
+        guard name != peerID.displayName else { return }
+        stopDiscovery()
+        session.disconnect()
+        peerID = MCPeerID(displayName: name)
+        session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
+        refresh()
+        start()
     }
 
     func send(_ data: Data) {
-        for peer in peers where peer.isReady {
-            peer.send(data)
-        }
+        let peers = session.connectedPeers
+        guard !peers.isEmpty else { return }
+        try? session.send(data, toPeers: peers, with: .reliable)
     }
 
-    // MARK: Display (listener)
-
-    private func startListening() {
-        guard let listener = try? NWListener(using: Self.parameters) else { return }
-        listener.service = NWListener.Service(name: displayName, type: Self.serviceType)
-        listener.newConnectionHandler = { [weak self] connection in
-            MainActor.assumeIsolated { self?.add(PeerConnection(name: "Coach", connection: connection)) }
-        }
-        listener.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated {
-                if case .failed = state { self?.retryLater() }
-            }
-        }
-        listener.start(queue: .main)
-        self.listener = listener
+    private func stopDiscovery() {
+        advertiser?.stopAdvertisingPeer()
+        browser?.stopBrowsingForPeers()
+        advertiser = nil
+        browser = nil
     }
 
-    // MARK: Controller (browser)
+    // MARK: Controller
 
-    var rememberedBoard: String? {
-        UserDefaults.standard.string(forKey: Self.rememberedBoardKey)
+    private func invite(_ peer: MCPeerID) {
+        guard let browser,
+              !session.connectedPeers.contains(peer),
+              !connecting.contains(peer) else { return }
+        connecting.insert(peer)
+        browser.invitePeer(peer, to: session, withContext: nil, timeout: 10)
+        refresh()
     }
 
-    func connect(toBoard name: String) {
-        UserDefaults.standard.set(name, forKey: Self.rememberedBoardKey)
-        guard let endpoint = endpoints[name], !peers.contains(where: { $0.name == name }) else { return }
-        add(PeerConnection(name: name, connection: NWConnection(to: endpoint, using: Self.parameters)))
+    // MARK: Main-actor updates from delegate callbacks
+
+    fileprivate func peerFound(_ peer: MCPeerID) {
+        problem = nil
+        // A board that restarted shows up as a new peer with the same name; drop the old one.
+        found.removeAll { $0.displayName == peer.displayName && $0 != peer }
+        if !found.contains(peer) { found.append(peer) }
+        refresh()
+        invite(peer)
     }
 
-    func forgetBoard() {
-        UserDefaults.standard.removeObject(forKey: Self.rememberedBoardKey)
-        peers.forEach { $0.close() }
-        peers = []
-        connectedNames = []
+    fileprivate func peerLost(_ peer: MCPeerID) {
+        found.removeAll { $0 == peer }
+        refresh()
     }
 
-    private func startBrowsing() {
-        let browser = NWBrowser(for: .bonjour(type: Self.serviceType, domain: nil), using: Self.parameters)
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            MainActor.assumeIsolated { self?.update(results) }
-        }
-        browser.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated {
-                if case .failed = state { self?.retryLater() }
-            }
-        }
-        browser.start(queue: .main)
-        self.browser = browser
-    }
-
-    private func update(_ results: Set<NWBrowser.Result>) {
-        var found: [String: NWEndpoint] = [:]
-        for result in results {
-            if case let .service(name, _, _, _) = result.endpoint {
-                found[name] = result.endpoint
-            }
-        }
-        endpoints = found
-        nearbyBoards = found.keys.sorted()
-        reconnectRememberedBoard()
-    }
-
-    private func reconnectRememberedBoard() {
-        guard role == .controller, let name = rememberedBoard, endpoints[name] != nil else { return }
-        connect(toBoard: name)
-    }
-
-    // MARK: Connections
-
-    private func add(_ peer: PeerConnection) {
-        peer.onReady = { [weak self] in
-            self?.refreshNames()
-            self?.onPeerConnected?()
-        }
-        peer.onMessage = { [weak self] data in self?.onReceive?(data) }
-        peer.onClose = { [weak self, weak peer] in
-            guard let self else { return }
-            self.peers.removeAll { $0 === peer }
-            self.refreshNames()
-            // Keep trying the coach's board if the link drops mid-game.
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                self.reconnectRememberedBoard()
-            }
-        }
-        peers.append(peer)
-        peer.start()
-    }
-
-    private func refreshNames() {
-        connectedNames = peers.filter(\.isReady).map(\.name)
-    }
-
-    private func retryLater() {
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            self.start()
-        }
-    }
-}
-
-/// One TCP connection carrying length-prefixed messages (4-byte big-endian size + JSON).
-private final class PeerConnection {
-    let name: String
-    private let connection: NWConnection
-    private(set) var isReady = false
-
-    var onReady: (() -> Void)?
-    var onMessage: ((Data) -> Void)?
-    var onClose: (() -> Void)?
-
-    private static let maxMessageSize = 1_000_000
-
-    init(name: String, connection: NWConnection) {
-        self.name = name
-        self.connection = connection
-    }
-
-    func start() {
-        connection.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated { self?.handle(state) }
-        }
-        connection.start(queue: .main)
-        receiveHeader()
-    }
-
-    func close() {
-        onClose = nil
-        connection.cancel()
-    }
-
-    func send(_ data: Data) {
-        var framed = Data()
-        withUnsafeBytes(of: UInt32(data.count).bigEndian) { framed.append(contentsOf: $0) }
-        framed.append(data)
-        connection.send(content: framed, completion: .contentProcessed { _ in })
-    }
-
-    private func handle(_ state: NWConnection.State) {
+    fileprivate func peerChanged(_ peer: MCPeerID, to state: MCSessionState) {
         switch state {
-        case .ready:
-            isReady = true
-            onReady?()
-        case .waiting:
-            // No route to the board right now; give up and let the reconnect logic retry.
-            connection.cancel()
-        case .failed, .cancelled:
-            isReady = false
-            let close = onClose
-            onClose = nil
-            close?()
-        default:
+        case .connected:
+            connecting.remove(peer)
+            problem = nil
+            refresh()
+            onPeerConnected?()
+        case .connecting:
+            connecting.insert(peer)
+            refresh()
+        case .notConnected:
+            connecting.remove(peer)
+            refresh()
+            // Keep trying while the board is still nearby.
+            if role == .controller, found.contains(peer) {
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    self.invite(peer)
+                }
+            }
+        @unknown default:
             break
         }
     }
 
-    private func receiveHeader() {
-        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self] header, _, isComplete, error in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                guard error == nil, let header, header.count == 4 else {
-                    if isComplete || error != nil { self.connection.cancel() }
-                    return
-                }
-                let length = header.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-                guard length > 0, length <= Self.maxMessageSize else {
-                    self.connection.cancel()
-                    return
-                }
-                self.receiveBody(length: Int(length))
-            }
-        }
+    fileprivate func discoveryFailed() {
+        problem = Self.permissionHelp
     }
 
-    private func receiveBody(length: Int) {
-        connection.receive(minimumIncompleteLength: length, maximumLength: length) { [weak self] body, _, _, error in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                guard error == nil, let body, body.count == length else {
-                    self.connection.cancel()
-                    return
-                }
-                self.onMessage?(body)
-                self.receiveHeader()
-            }
+    fileprivate func accept(_ handler: (Bool, MCSession?) -> Void) {
+        handler(true, session)
+    }
+
+    private func refresh() {
+        let connected = session.connectedPeers
+        connectedNames = connected.map(\.displayName)
+        isConnecting = !connecting.isEmpty
+        nearbyBoards = found.map(\.displayName).sorted()
+        var statuses: [String: BoardStatus] = [:]
+        for peer in found {
+            statuses[peer.displayName] = connected.contains(peer) ? .connected
+                : (connecting.contains(peer) ? .connecting : .available)
         }
+        boardStatuses = statuses
+    }
+}
+
+// MARK: - Delegates (called on background queues; hop to the main actor)
+
+extension PeerLink: MCSessionDelegate {
+    nonisolated func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
+        nonisolated(unsafe) let peer = peerID
+        Task { @MainActor in self.peerChanged(peer, to: state) }
+    }
+
+    nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
+        Task { @MainActor in self.onReceive?(data) }
+    }
+
+    nonisolated func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
+    nonisolated func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, with progress: Progress) {}
+    nonisolated func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {}
+}
+
+extension PeerLink: MCNearbyServiceAdvertiserDelegate {
+    nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
+        nonisolated(unsafe) let handler = invitationHandler
+        Task { @MainActor in self.accept(handler) }
+    }
+
+    nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) {
+        Task { @MainActor in self.discoveryFailed() }
+    }
+}
+
+extension PeerLink: MCNearbyServiceBrowserDelegate {
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
+        nonisolated(unsafe) let peer = peerID
+        Task { @MainActor in self.peerFound(peer) }
+    }
+
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {
+        nonisolated(unsafe) let peer = peerID
+        Task { @MainActor in self.peerLost(peer) }
+    }
+
+    nonisolated func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
+        Task { @MainActor in self.discoveryFailed() }
     }
 }

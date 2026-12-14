@@ -7,5 +7,11 @@
 		<string>_scoped-board._tcp</string>
 		<string>_scoped-board._udp</string>
 	</array>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>SCOPED records the game you're watching in another app (like Hudl or YouTube) and sends it to SCOPED Cloud for stats.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>screen-capture</string>
+	</array>
 </dict>
 </plist>
