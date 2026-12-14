@@ -47,14 +47,21 @@ nonisolated let bodyBones: [(BodyJoint, BodyJoint, Int)] = [
 nonisolated enum BodyPoseFinder {
     static func find(in pb: CVPixelBuffer) -> [BodySkeleton] {
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
-        var regions = [CGRect(x: 0, y: 0, width: 1, height: 1)]
-        if w > h { regions += [CGRect(x: 0, y: 0, width: 0.55, height: 1), CGRect(x: 0.45, y: 0, width: 0.55, height: 1)] }
-        var out: [BodySkeleton] = []
-        let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up)
-        for roi in regions {
+        // a wide picture: two overlapping halves (they cover everything, and find small far players the
+        // whole picture misses); both run at the same time
+        let regions = w > h
+            ? [CGRect(x: 0, y: 0, width: 0.55, height: 1), CGRect(x: 0.45, y: 0, width: 0.55, height: 1)]
+            : [CGRect(x: 0, y: 0, width: 1, height: 1)]
+        var perRegion = [[VNHumanBodyPoseObservation]](repeating: [], count: regions.count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: regions.count) { i in
             let req = VNDetectHumanBodyPoseRequest()
-            req.regionOfInterest = roi
-            guard (try? handler.perform([req])) != nil, let results = req.results else { continue }
+            req.regionOfInterest = regions[i]
+            try? VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up).perform([req])
+            lock.lock(); perRegion[i] = req.results ?? []; lock.unlock()
+        }
+        var out: [BodySkeleton] = []
+        for (roi, results) in zip(regions, perRegion) {
             for obs in results {
                 guard let pts = try? obs.recognizedPoints(.all) else { continue }
                 var joints: [BodyJoint: CGPoint] = [:]
@@ -95,17 +102,23 @@ final class LiveBodyPose {
     @ObservationIgnored private let queue = DispatchQueue(label: "scoped.bodypose", qos: .userInitiated)
     @ObservationIgnored nonisolated(unsafe) private var busy = false
     @ObservationIgnored nonisolated(unsafe) private var last = 0.0
+    @ObservationIgnored nonisolated(unsafe) private var count = 0
 
     /// For CameraController.setPoseTap. Called on the camera's frame queue.
     nonisolated var tap: (CMSampleBuffer) -> Void {
         { [weak self] sb in
             guard let self, !self.busy, let pb = CMSampleBufferGetImageBuffer(sb) else { return }
             let now = CACurrentMediaTime()
-            guard now - self.last > 0.1 else { return }
+            guard now - self.last > 0.066 else { return }      // up to ~15 looks a second
             self.busy = true
             self.last = now
             self.queue.async {
+                let t0 = CACurrentMediaTime()
                 let found = BodyPoseFinder.find(in: pb)
+                self.count += 1
+                if self.count % 60 == 0 {
+                    print("[SCOPED] body pose: \(Int((CACurrentMediaTime() - t0) * 1000)) ms, \(found.count) bodies")
+                }
                 self.busy = false
                 Task { @MainActor in self.bodies = found }
             }
