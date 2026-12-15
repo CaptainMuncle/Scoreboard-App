@@ -3,6 +3,8 @@ import AppIntents
 
 struct SettingsView: View {
     let store: GameStore
+    /// SCOPED Cloud sign-in belongs to SCOPED Vision; Bench Tools hides it.
+    var showsAccount = true
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage("deviceRole") private var deviceRole = DeviceRole.automatic
     @State private var confirmingNewGame = false
@@ -11,8 +13,10 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                AccountSection(account: TrackingHub.shared.account)
-                    .environmentObject(TrackingHub.shared.settings)
+                if showsAccount {
+                    AccountSection(account: TrackingHub.shared.account)
+                        .environmentObject(TrackingHub.shared.settings)
+                }
 
                 Section("Teams") {
                     LabeledContent("Home (your team)") {

@@ -28,8 +28,8 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "000000000000000100000000"
-               BuildableName = "Scoreboard App.app"
+               BlueprintIdentifier = "000000000000000200000000"
+               BuildableName = "Bench Tools.app"
                ReferencedContainer = "container:Scoreboard App.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>

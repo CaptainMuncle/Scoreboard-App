@@ -1,25 +1,28 @@
 import SwiftUI
 
-/// Colors and LED digits: scoreboard-camera look (black glass, hairlines, LED-orange live accent, white home, blue away).
+/// Colors and LED digits for the live (black) screens. These now come from the shared
+/// design guide in ScopedDesign.swift (ink, the four playstyles, the orange ball), so every
+/// screen that already uses Theme picks up the new look without being rewritten.
 enum Theme {
-    static let background = Color.black
-    static let panel = Color(red: 0.043, green: 0.047, blue: 0.055)   // #0b0c0e
-    static let surface = Color(red: 0.086, green: 0.094, blue: 0.106) // #16181b
+    static let background = SD.ink                                  // was pure black
+    static let panel = SD.rgb(0x181715)
+    static let surface = SD.inkRaised
     /// Hairline borders.
     static let line = Color.white.opacity(0.09)
     static let line2 = Color.white.opacity(0.16)
 
     /// Game clock and main accent.
     static let clock = Color(red: 1.0, green: 0.478, blue: 0.102)     // #ff7a1a LED orange
-    static var accent: Color { clock }
+    /// Buttons, tints and highlights: the orange ball from the guide.
+    static var accent: Color { SD.ball }
     /// Recording dot.
     static let rec = Color(red: 1.0, green: 0.231, blue: 0.188)
     static let home = Color.white
-    static let away = Color(red: 0.239, green: 0.608, blue: 1.0)      // #3d9bff
+    static let away = SD.Playstyle.water.textOnInk                  // was #3d9bff
     /// Timeouts, warnings and other secondary highlights.
-    static let amber = Color(red: 1.0, green: 0.70, blue: 0.0)
-    static let go = Color(red: 0.184, green: 0.816, blue: 0.420)      // #2fd06b good
-    static let stop = Color(red: 1.0, green: 0.271, blue: 0.227)      // #ff453a bad
+    static let amber = SD.Playstyle.air.textOnInk                    // was #ffb300
+    static let go = SD.Playstyle.earth.textOnInk                     // good, was #2fd06b
+    static let stop = SD.Playstyle.fire.textOnInk                    // bad, was #ff453a
 
     static func color(for side: TeamSide) -> Color {
         side == .home ? home : away
