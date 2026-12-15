@@ -32,10 +32,12 @@ struct PracticeView: View {
                         .listRowBackground(store.currentDrill?.id == drill.id ? Theme.clock.opacity(0.08) : Color.white)
                         .contextMenu {
                             Button("Start This Drill Now", systemImage: "play.fill") { store.load(drill, autoStart: true) }
-                            Menu("Camera Goal: \(drill.goal ?? PracticeInspector.rules(for: drill.section).goal) \(PracticeInspector.rules(for: drill.section).label)", systemImage: "camera.viewfinder") {
-                                ForEach([5, 8, 10, 12, 15, 20, 25, 30], id: \.self) { n in
-                                    Button("\(n) \(PracticeInspector.rules(for: drill.section).label)") {
-                                        if let i = store.drills.firstIndex(where: { $0.id == drill.id }) { store.drills[i].goal = n }
+                            if AppFlavor.hasCamera {
+                                Menu("Camera Goal: \(drill.goal ?? PracticeInspector.rules(for: drill.section).goal) \(PracticeInspector.rules(for: drill.section).label)", systemImage: "camera.viewfinder") {
+                                    ForEach([5, 8, 10, 12, 15, 20, 25, 30], id: \.self) { n in
+                                        Button("\(n) \(PracticeInspector.rules(for: drill.section).label)") {
+                                            if let i = store.drills.firstIndex(where: { $0.id == drill.id }) { store.drills[i].goal = n }
+                                        }
                                     }
                                 }
                             }
@@ -109,7 +111,7 @@ struct PracticeView: View {
             .font(.footnote)
             if store.state.mode == .practice {
                 nowBar
-                if !store.isOnBreak { PracticeCoachCard(store: store) }
+                if !store.isOnBreak && AppFlavor.hasCamera { PracticeCoachCard(store: store) }
             }
         }
         .padding(.vertical, 4)

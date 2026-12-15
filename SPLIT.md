@@ -42,8 +42,9 @@ Track Game button, and Vision's old Team tab opens the scoreboard). Each app onl
 
 ## Next untangling steps (one at a time, build after each)
 
-1. Take the Track Game button and the camera stats card off the Bench scoreboard screen
-   (`GameControlView`), and the practice camera coach out of `PracticeView`, or hide them in Bench Tools.
+1. Done: Bench Tools hides the Track Game button, the camera stats card, the camera coach card and the
+   Camera Goal menu. The Bench target sets `BENCH_TOOLS`, read through `AppFlavor` in `Shared/AppFlavor.swift`,
+   and no longer asks for the camera.
 2. Move the types `GameStore` borrows from tracking into `Shared/`, so `Scoreboard App/Bench/` stops
    needing `Tracking/`.
 3. Add `Scoreboard App/Bench/` to the SCOPED Vision exclusions and `Scoreboard App/Tracking/` plus

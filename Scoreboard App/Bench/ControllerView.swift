@@ -103,9 +103,11 @@ struct GameControlView: View {
                 timeoutBanner(timeout)
             }
 
-            // advanced stats from the camera tracker, right under the board
-            ScoreboardStatsCard()
-                .fixedSize(horizontal: false, vertical: true)
+            // advanced stats from the camera tracker, right under the board (SCOPED Vision only)
+            if AppFlavor.hasCamera {
+                ScoreboardStatsCard()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             PracticeSummaryCard(store: store) { tab = .practice }
         }
@@ -122,7 +124,9 @@ struct GameControlView: View {
                 Text("Scoreboard").font(.headline)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+                if AppFlavor.hasCamera {
+                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { store.undo() }
@@ -130,8 +134,10 @@ struct GameControlView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
-                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
-                    Divider()
+                    if AppFlavor.hasCamera {
+                        Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+                        Divider()
+                    }
                     Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
                     Button("Message on Board…", systemImage: "text.bubble") { showingMessages = true }
                     Button("Sound Horn", systemImage: "megaphone") { store.send(.horn) }
