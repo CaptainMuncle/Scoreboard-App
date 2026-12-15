@@ -166,8 +166,8 @@ final class PlaybackBodyPose {
 
 /// Draws the skeletons: soft glow under bright bones, left side blue, right side orange, spine white.
 nonisolated enum SkeletonDrawing {
-    static let left = Color(red: 0.24, green: 0.61, blue: 1.0)      // #3d9bff
-    static let right = Color(red: 1.0, green: 0.48, blue: 0.10)     // #ff7a1a
+    static let left = Color(red: 120.0 / 255, green: 167.0 / 255, blue: 1.0)   // water on ink #78A7FF (literal: this enum is nonisolated)
+    static let right = Color(red: 1.0, green: 138.0 / 255, blue: 43.0 / 255)  // ball on ink #FF8A2B
 
     /// rect: where the picture sits in the view (aspect fit).
     static func draw(_ ctx: GraphicsContext, bodies: [BodySkeleton], in rect: CGRect) {

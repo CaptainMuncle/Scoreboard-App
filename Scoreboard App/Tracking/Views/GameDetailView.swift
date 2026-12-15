@@ -95,7 +95,7 @@ struct GameDetailView: View {
                     NavigationLink { LiveProcessingView(sessionID: id) } label: {
                         HStack(spacing: 5) {
                             Circle().fill(Theme.rec).frame(width: 7, height: 7)
-                            Text("LIVE").font(.cond(12)).tracking(1.4)
+                            Text("LIVE").font(SD.mono(12, weight: .semibold)).tracking(1.4)
                         }
                     }
                 }
@@ -195,12 +195,12 @@ struct GameDetailView: View {
         VStack(spacing: 16) {
             Spacer()
             if let loadError {
-                Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(Theme.amber)
+                Image(systemName: "wifi.exclamationmark").font(SD.title(34)).foregroundStyle(Theme.amber)
                 Text(loadError).multilineTextAlignment(.center)
             } else if let summary {
                 if summary.needsCourtSetup {
                     Image(systemName: "viewfinder").font(.system(size: 48)).foregroundStyle(Theme.amber)
-                    Text("Set up the court").font(.title2.weight(.bold))
+                    Text("Set up the court").font(SD.title(24).weight(.bold))
                     Text("Mark 6 or more court spots (corners, lane, free-throw line, half court) and the rims on a still from the video. You only do this once per camera spot.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -210,13 +210,13 @@ struct GameDetailView: View {
                         .controlSize(.large)
                         .disabled(loadingPhoto)
                     Text(courtError ?? "Save, and stats start on their own.")
-                        .font(.footnote).foregroundStyle(courtError == nil ? .secondary : Theme.amber)
+                        .font(SD.body(13)).foregroundStyle(courtError == nil ? .secondary : Theme.amber)
                         .multilineTextAlignment(.center)
                 } else {
                     ProgressView(value: summary.progress ?? 0)
                         .tint(Theme.clock)
                         .frame(maxWidth: 260)
-                    Text(summary.statusText).font(.headline)
+                    Text(summary.statusText).font(SD.body(17, weight: .semibold))
                     Text("Stats appear here when SCOPED Cloud finishes. You can leave this screen.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
@@ -296,18 +296,18 @@ struct SummaryPage: View {
         HStack {
             teamScore(report.teamName(0), a.int("pts"), color: teamColor(0))
             Text(StatFormat.clock(report.meta.durationS))
-                .font(.caption.monospacedDigit())
+                .font(SD.body(13).monospacedDigit())
                 .foregroundStyle(.secondary)
             teamScore(report.teamName(1), b.int("pts"), color: teamColor(1))
         }
         .padding()
-        .background(Theme.panel, in: .rect(cornerRadius: 16))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 
     private func teamScore(_ name: String, _ pts: Int, color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(name.uppercased()).font(.caption.weight(.bold)).foregroundStyle(color).lineLimit(1)
-            Text("\(pts)").font(.system(size: 44, weight: .heavy).monospacedDigit())
+            Text(name.uppercased()).font(SD.body(13).weight(.bold)).foregroundStyle(color).lineLimit(1)
+            Text("\(pts)").font(SD.score(44).monospacedDigit())
         }
         .frame(maxWidth: .infinity)
     }
@@ -318,12 +318,12 @@ struct SummaryPage: View {
     private func compare(_ title: String, _ rows: [Row]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(title).font(.headline)
+                Text(title).font(SD.body(17, weight: .semibold))
                 Spacer()
                 Text(report.teamName(0)).frame(width: 84, alignment: .trailing).foregroundStyle(teamColor(0))
                 Text(report.teamName(1)).frame(width: 84, alignment: .trailing).foregroundStyle(teamColor(1))
             }
-            .font(.caption.weight(.semibold))
+            .font(SD.body(13).weight(.semibold))
             .lineLimit(1)
             .padding(.bottom, 6)
             ForEach(rows, id: \.label) { r in
@@ -333,20 +333,20 @@ struct SummaryPage: View {
                     Text(r.a).frame(width: 84, alignment: .trailing)
                     Text(r.b).frame(width: 84, alignment: .trailing)
                 }
-                .font(.subheadline.monospacedDigit())
+                .font(SD.body(15).monospacedDigit())
                 .padding(.vertical, 6)
                 Divider().opacity(0.4)
             }
         }
         .padding()
-        .background(Theme.panel, in: .rect(cornerRadius: 16))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 
     @ViewBuilder
     private var qualityNote: some View {
         if let q = report.quality {
             Text("Tracking quality: ball seen \(StatFormat.number(q.ballSeenPct, digits: 0))% of the time · ball holder known \(StatFormat.number(q.possessionKnownPct, digits: 0))%. Higher camera spots and better light raise these.")
-                .font(.caption)
+                .font(SD.body(13))
                 .foregroundStyle(.secondary)
         }
     }
@@ -406,7 +406,7 @@ struct BoxScorePage: View {
                             Button { onPlayer(p.key) } label: {
                                 HStack(spacing: 4) {
                                     Text(p.displayName).lineLimit(1)
-                                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").font(SD.body(11)).foregroundStyle(.tertiary)
                                 }
                                 .frame(width: 110, height: 44, alignment: .leading)
                             }
@@ -432,7 +432,7 @@ struct BoxScorePage: View {
                 }
                 .padding(.horizontal)
                 Text("Tap a player for their shot chart and plays. eFG = effective FG%, TS = true shooting, USG = share of team possessions used, TCH = touches, DRV = drives, SCR = screens set, BALL = time holding the ball.")
-                    .font(.caption)
+                    .font(SD.body(13))
                     .foregroundStyle(.secondary)
                     .padding()
             }
@@ -441,7 +441,7 @@ struct BoxScorePage: View {
 
     private func cell(_ text: String, width: CGFloat, header: Bool = false, alignment: Alignment = .trailing) -> some View {
         Text(text)
-            .font(header ? .caption2.weight(.bold) : .subheadline.monospacedDigit())
+            .font(header ? SD.mono(11, weight: .bold) : SD.stat(15).monospacedDigit())
             .foregroundStyle(header ? .secondary : .primary)
             .lineLimit(1)
             .minimumScaleFactor(0.7)

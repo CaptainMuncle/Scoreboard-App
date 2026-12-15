@@ -65,9 +65,9 @@ struct ShotsPage: View {
     private func selectedCard(_ shot: ReportEvent) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(StatFormat.eventTitle(shot)).font(.headline)
+                Text(StatFormat.eventTitle(shot)).font(SD.body(17, weight: .semibold))
                 Text("\(report.label(shot.playerKey)) · \(StatFormat.clock(shot.t))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             }
             Spacer()
             Button("Watch", systemImage: "play.fill") { onClip(ClipRequest(shot)) }
@@ -75,7 +75,7 @@ struct ShotsPage: View {
                 .tint(Theme.clock)
         }
         .padding(12)
-        .background(Theme.panel, in: .rect(cornerRadius: 12))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 }
 
@@ -93,7 +93,7 @@ struct ZoneTable: View {
                 Text("%").frame(width: 50, alignment: .trailing)
                 Text("Pts/shot").frame(width: 64, alignment: .trailing)
             }
-            .font(.caption.weight(.semibold))
+            .font(SD.body(13).weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.bottom, 6)
             ForEach(ShotZone.allCases) { zone in
@@ -104,14 +104,14 @@ struct ZoneTable: View {
                     Text(StatFormat.pct(s.pct)).frame(width: 50, alignment: .trailing)
                     Text(StatFormat.number(s.pointsPerShot, digits: 2)).frame(width: 64, alignment: .trailing)
                 }
-                .font(.subheadline.monospacedDigit())
+                .font(SD.body(15).monospacedDigit())
                 .foregroundStyle(s.attempts == 0 ? .secondary : .primary)
                 .padding(.vertical, 6)
                 Divider().opacity(0.4)
             }
         }
         .padding()
-        .background(Theme.panel, in: .rect(cornerRadius: 16))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 }
 
@@ -185,13 +185,13 @@ struct PlayRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(StatFormat.clock(event.t))
-                .font(.caption.monospacedDigit())
+                .font(SD.body(13).monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 40, alignment: .leading)
             Rectangle().fill(teamColor(event.team)).frame(width: 3, height: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(StatFormat.eventTitle(event)).font(.subheadline.weight(.semibold))
-                Text(detailText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(StatFormat.eventTitle(event)).font(SD.body(15).weight(.semibold))
+                Text(detailText).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Image(systemName: "play.circle").foregroundStyle(.secondary)
@@ -264,7 +264,7 @@ struct ReplayPage: View {
                     if let e = recentEvent {
                         Button { onClip(ClipRequest(e)) } label: { PlayRow(event: e, report: report) }
                             .padding(10)
-                            .background(Theme.panel, in: .rect(cornerRadius: 12))
+                            .background(Theme.panel, in: .rect(cornerRadius: 14))
                             .foregroundStyle(.primary)
                     }
                     legend
@@ -313,7 +313,7 @@ struct ReplayPage: View {
                         ctx.stroke(Path(ellipseIn: rect.insetBy(dx: -2.5, dy: -2.5)), with: .color(Theme.amber), lineWidth: 2.5)
                     }
                     if let n = numbers[p.key], !n.isEmpty, r > 5 {
-                        ctx.draw(Text(n).font(.system(size: max(7, r * 1.05), weight: .bold)).foregroundStyle(team == 0 ? Color.black : Color.white), at: c)
+                        ctx.draw(Text(n).font(.system(size: max(7, r * 1.05), weight: .bold)).foregroundStyle(team == 0 ? SD.ink : SD.paper), at: c)
                     }
                 }
                 // both feet on top of each dot (when the camera's pose model saw the ankles)
@@ -337,7 +337,7 @@ struct ReplayPage: View {
                     ctx.fill(Path(ellipseIn: shadow), with: .color(.black.opacity(0.35 - b.z * 0.15)))
                     let br = (0.5 + b.z * 0.35) * ftPx
                     let up = b.z * 1.5 * ftPx
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - br, y: c.y - up - br, width: 2 * br, height: 2 * br)), with: .color(.orange))
+                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - br, y: c.y - up - br, width: 2 * br, height: 2 * br)), with: .color(SD.ball))
                 }
             }
         }
@@ -371,7 +371,7 @@ struct ReplayPage: View {
                 Button("Video", systemImage: "film") { onClip(ClipRequest(title: "Video at \(StatFormat.clock(t))", at: t)) }
                     .buttonStyle(.bordered)
             }
-            .font(.subheadline)
+            .font(SD.body(15))
         }
     }
 
@@ -380,10 +380,10 @@ struct ReplayPage: View {
             legendDot(teamColor(0), report.teamName(0))
             legendDot(teamColor(1), report.teamName(1))
             legendDot(.gray, "Refs")
-            legendDot(.orange, "Ball")
+            legendDot(SD.ball, "Ball")
             Text("Lines: where they go next")
         }
-        .font(.caption)
+        .font(SD.body(13))
         .foregroundStyle(.secondary)
     }
 
@@ -436,7 +436,7 @@ struct PlayerDetailView: View {
                         ("Time tracked", StatFormat.clock(p.secondsTracked)),
                     ])
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Every play").font(.headline).padding(.bottom, 6)
+                        Text("Every play").font(SD.body(17, weight: .semibold)).padding(.bottom, 6)
                         ForEach(report.events.filter { $0.playerKey == playerKey || $0.otherKey == playerKey }) { e in
                             Button { onClip(ClipRequest(e)) } label: { PlayRow(event: e, report: report) }
                                 .foregroundStyle(.primary)
@@ -444,7 +444,7 @@ struct PlayerDetailView: View {
                         }
                     }
                     .padding()
-                    .background(Theme.panel, in: .rect(cornerRadius: 16))
+                    .background(Theme.panel, in: .rect(cornerRadius: 14))
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
@@ -457,29 +457,29 @@ struct PlayerDetailView: View {
 
     private func tile(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.title2.weight(.heavy).monospacedDigit())
-            Text(label).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+            Text(value).font(SD.title(24).weight(.heavy).monospacedDigit())
+            Text(label).font(SD.body(11).weight(.bold)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 64)
-        .background(Theme.panel, in: .rect(cornerRadius: 12))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 
     private func section(_ title: String, _ rows: [(String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.headline).padding(.bottom, 6)
+            Text(title).font(SD.body(17, weight: .semibold)).padding(.bottom, 6)
             ForEach(rows, id: \.0) { r in
                 HStack {
                     Text(r.0).foregroundStyle(.secondary)
                     Spacer()
                     Text(r.1).monospacedDigit()
                 }
-                .font(.subheadline)
+                .font(SD.body(15))
                 .padding(.vertical, 6)
                 Divider().opacity(0.4)
             }
         }
         .padding()
-        .background(Theme.panel, in: .rect(cornerRadius: 16))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 }
 

@@ -168,7 +168,7 @@ enum FilmOverlay {
 
     /// A small label pill, like a broadcast tag.
     static func tag(_ ctx: GraphicsContext, _ text: String, at p: CGPoint, color: Color) {
-        let t = ctx.resolve(Text(text.uppercased()).font(.system(size: 12, weight: .heavy)).tracking(0.6).foregroundStyle(.black))
+        let t = ctx.resolve(Text(text.uppercased()).font(SD.stat(13)).tracking(0.6).foregroundStyle(SD.ink))
         let sz = t.measure(in: CGSize(width: 400, height: 40))
         let box = CGRect(x: p.x - sz.width / 2 - 7, y: p.y - sz.height / 2 - 3, width: sz.width + 14, height: sz.height + 6)
         ctx.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(color))
@@ -308,14 +308,14 @@ struct FilmView: View {
     private var controls: some View {
         VStack(spacing: 10) {
             HStack {
-                Text(request.title).font(.cond(15)).tracking(0.8).lineLimit(1)
+                Text(request.title).font(SD.stat(15)).tracking(0.8).lineLimit(1)
                 Spacer()
                 if let s = selected, let p = report.player(s) {
-                    Text(p.displayName).font(.cond(13)).foregroundStyle(Theme.clock)
+                    Text(p.displayName).font(SD.mono(13, weight: .semibold)).foregroundStyle(Theme.clock)
                 }
             }
             if projection == nil, player != nil {
-                Text("Set up the court for this game to draw on the film.").font(.caption).foregroundStyle(.secondary)
+                Text("Set up the court for this game to draw on the film.").font(SD.body(13)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 8) {
@@ -333,11 +333,11 @@ struct FilmView: View {
                     playing.toggle()
                     if playing { player?.play() } else { player?.pause() }
                 } label: {
-                    Image(systemName: playing ? "pause.fill" : "play.fill").font(.title2)
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(SD.title(24))
                 }
                 .frame(width: 56, height: 44)
                 .background(Theme.clock, in: Capsule())
-                .foregroundStyle(.black)
+                .foregroundStyle(SD.ink)
                 Button { step(5) } label: { Image(systemName: "goforward.5") }.frame(width: 44, height: 44)
             }
         }
@@ -348,10 +348,10 @@ struct FilmView: View {
 
     private func toggle(_ title: String, _ on: Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
-            Text(title).font(.cond(13)).tracking(0.8)
+            Text(title).font(SD.mono(13, weight: .semibold)).tracking(0.8)
                 .padding(.horizontal, 14).frame(minHeight: 36)
                 .background(on.wrappedValue ? Theme.clock : Theme.surface, in: Capsule())
-                .foregroundStyle(on.wrappedValue ? .black : .white)
+                .foregroundStyle(on.wrappedValue ? SD.ink : SD.paper)
         }
     }
 

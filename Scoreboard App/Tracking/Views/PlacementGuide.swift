@@ -78,17 +78,17 @@ struct PlacementGuide: View {
         let done = checks.filter(\.1).count
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Place your phone").font(.headline)
+                Text("Place your phone").font(SD.body(17, weight: .semibold))
                 Spacer()
-                Text("\(done) of \(checks.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(done) of \(checks.count)").font(SD.body(13).monospacedDigit()).foregroundStyle(.secondary)
             }
             HStack(alignment: .top, spacing: 12) {
                 CourtSpotDiagram().frame(width: 120, height: 72)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("• Half court, on the side").font(.caption)
-                    Text("• As high as you can (top row or 8 ft+)").font(.caption)
-                    Text("• Whole court and both hoops in view").font(.caption)
-                    Text("• Same spot every game; don't touch it").font(.caption)
+                    Text("• Half court, on the side").font(SD.body(13))
+                    Text("• As high as you can (top row or 8 ft+)").font(SD.body(13))
+                    Text("• Whole court and both hoops in view").font(SD.body(13))
+                    Text("• Same spot every game; don't touch it").font(SD.body(13))
                 }
             }
             ForEach(checks, id: \.0) { name, ok, fix in
@@ -96,8 +96,8 @@ struct PlacementGuide: View {
                     Image(systemName: ok ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(ok ? Theme.go : .secondary)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(name).font(.callout)
-                        if !ok { Text(fix).font(.caption).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true) }
+                        Text(name).font(SD.body(15))
+                        if !ok { Text(fix).font(SD.body(13)).foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true) }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -114,7 +114,7 @@ struct PlacementGuide: View {
         }
         .padding(14)
         .frame(width: 330, alignment: .leading)
-        .background(Color(red: 0.06, green: 0.09, blue: 0.07).opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
+        .background(SD.ink.opacity(0.88), in: RoundedRectangle(cornerRadius: 14))
         .onAppear { sensor.start() }
         .onDisappear { sensor.stop() }
         .task {
@@ -133,12 +133,12 @@ struct CourtSpotDiagram: View {
     var body: some View {
         Canvas { ctx, size in
             let r = CGRect(x: 6, y: 4, width: size.width - 12, height: size.height - 22)
-            ctx.fill(Path(r), with: .color(Color(red: 0.55, green: 0.36, blue: 0.2)))
+            ctx.fill(Path(r), with: .color(SD.lightBrown))
             ctx.stroke(Path(r), with: .color(.white), lineWidth: 1.5)
             var mid = Path(); mid.move(to: CGPoint(x: r.midX, y: r.minY)); mid.addLine(to: CGPoint(x: r.midX, y: r.maxY))
             ctx.stroke(mid, with: .color(.white), lineWidth: 1)
             for x in [r.minX + 3, r.maxX - 9] {
-                ctx.fill(Path(CGRect(x: x, y: r.midY - 3, width: 6, height: 6)), with: .color(.orange))
+                ctx.fill(Path(CGRect(x: x, y: r.midY - 3, width: 6, height: 6)), with: .color(SD.ball))
             }
             // the phone: below the near sideline at half court
             ctx.fill(Path(CGRect(x: r.midX - 7, y: r.maxY + 5, width: 14, height: 9)), with: .color(Theme.go))
@@ -164,7 +164,7 @@ struct CourtOutlineGuide: View {
             }
             .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [10, 6]))
             Text("Line the court up with this outline")
-                .font(.caption.bold()).padding(6)
+                .font(SD.body(13).bold()).padding(6)
                 .background(.black.opacity(0.5), in: Capsule())
                 .position(x: w * 0.5, y: h * 0.31)
         }

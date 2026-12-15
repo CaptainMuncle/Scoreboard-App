@@ -158,7 +158,7 @@ struct AccountSection: View {
                 // Only say something when SCOPED Cloud can't be reached.
                 if account.cloudReachable == false {
                     HStack {
-                        Text(account.cloudStatus).font(.caption).foregroundStyle(.secondary)
+                        Text(account.cloudStatus).font(SD.body(13)).foregroundStyle(.secondary)
                         Spacer()
                         Button("Try again") { Task { await account.checkCloud() } }
                     }
@@ -171,7 +171,7 @@ struct AccountSection: View {
                 .disabled(account.working)
                 if account.working { ProgressView() }
             }
-            if let e = account.error { Text(e).font(.caption).foregroundStyle(Theme.amber) }
+            if let e = account.error { Text(e).font(SD.body(13)).foregroundStyle(Theme.amber) }
         } header: { Text("SCOPED Cloud") } footer: {
             Text(account.signedIn
                  ? "Your games are tracked on SCOPED Cloud and show up on every device you sign in on. It's free, up to 20 hours of games a month."

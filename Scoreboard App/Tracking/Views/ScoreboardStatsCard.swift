@@ -28,12 +28,12 @@ struct ScoreboardStatsCard: View {
             Button { showing = source } label: {
                 HStack {
                     Label(sessionID == nil ? "Game stats (example)" : "Game stats", systemImage: "chart.bar.xaxis")
-                        .font(.headline)
+                        .font(SD.body(17, weight: .semibold))
                     if game.recordingStarted != nil {
-                        Text("LIVE").font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 1)
+                        Text("LIVE").font(SD.body(11).bold()).padding(.horizontal, 5).padding(.vertical, 1)
                             .background(Theme.clock, in: Capsule())
                     }
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(SD.body(13).weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
                 }
                 .contentShape(.rect)
@@ -45,15 +45,15 @@ struct ScoreboardStatsCard: View {
                 statsGrid(r)
             } else if let live = game.live, sessionID != nil {
                 Text("Tracked score \(live.score.first ?? 0)–\(live.score.count > 1 ? live.score[1] : 0). Full stats appear as the video is processed.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             } else {
                 Text(note ?? "Shot chart, box score, efficiency and replay for the game you track. Tap Track Game to start.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Theme.panel, in: .rect(cornerRadius: 18))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
         .sheet(item: $showing) { src in
             NavigationStack {
                 GameDetailView(source: src)
@@ -94,13 +94,13 @@ struct ScoreboardStatsCard: View {
             GridRow {
                 Text("").gridColumnAlignment(.leading)
                 ForEach(["PTS", "FG", "3PT", "eFG", "TO", "PPP"], id: \.self) {
-                    Text($0).font(.caption2.bold()).foregroundStyle(.secondary)
+                    Text($0).font(SD.body(11).bold()).foregroundStyle(.secondary)
                 }
             }
             ForEach([0, 1], id: \.self) { t in
                 let s = r.stats(team: t)
                 GridRow {
-                    Text(r.teamName(t)).font(.footnote.bold()).lineLimit(1)
+                    Text(r.teamName(t)).font(SD.body(13).bold()).lineLimit(1)
                         .foregroundStyle(t == 0 ? Theme.home : Theme.away)
                     Text("\(s.int("pts"))").bold()
                     Text("\(s.int("fgm"))/\(s.int("fga"))")
@@ -109,7 +109,7 @@ struct ScoreboardStatsCard: View {
                     Text("\(s.int("tov"))")
                     Text(StatFormat.number(Advanced.pointsPerPossession(s), digits: 2))
                 }
-                .font(.footnote.monospacedDigit())
+                .font(SD.body(13).monospacedDigit())
             }
         }
     }

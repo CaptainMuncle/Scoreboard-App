@@ -20,7 +20,7 @@ struct TeamTab: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("TEAM").font(.cond(30)).tracking(1.5).padding(.top, 8)
+                    Text("TEAM").font(SD.title(30)).tracking(1.5).padding(.top, 8)
                     hubRow(.rules, "flag.fill", "Rules and flags", "Habits you want and don't want, marked on every game")
                     hubRow(.scoreboard, "sportscourt.fill", "Live scoreboard", "Run the clock and score by hand on game day")
                     hubRow(.practice, "stopwatch.fill", "Practice plans", "Plans, drills and the camera coach")
@@ -31,7 +31,7 @@ struct TeamTab: View {
                             Text("Youth").tag("youth"); Text("High school").tag("hs"); Text("College").tag("college"); Text("Pro").tag("pro")
                         }
                         .pickerStyle(.segmented)
-                        Text("Grades compare each player to this level.").font(.caption).foregroundStyle(.secondary)
+                        Text("Grades compare each player to this level.").font(SD.body(13)).foregroundStyle(.secondary)
                     }
                     .hairPanel()
                 }
@@ -55,10 +55,10 @@ struct TeamTab: View {
                 .overlay(alignment: .bottomLeading) {
                     Button { cover = nil } label: {
                         Label("Team", systemImage: "chevron.left")
-                            .font(.cond(14)).tracking(1)
+                            .font(SD.stat(14)).tracking(1)
                             .padding(.horizontal, 14).padding(.vertical, 9)
                             .background(Theme.accent, in: Capsule())
-                            .foregroundStyle(.black)
+                            .foregroundStyle(SD.ink)
                     }
                     .padding(16)
                 }
@@ -77,10 +77,10 @@ struct TeamTab: View {
 
     private func hubLabel(_ icon: String, _ title: String, _ sub: String) -> some View {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
+                Image(systemName: icon).font(SD.title(20)).foregroundStyle(Theme.accent).frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title.uppercased()).font(.cond(16)).tracking(1.2).foregroundStyle(.white)
-                    Text(sub).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    Text(title.uppercased()).font(SD.stat(16)).tracking(1.2).foregroundStyle(SD.paper)
+                    Text(sub).font(SD.body(13)).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -97,7 +97,7 @@ struct RulesView: View {
         List {
             Section {
                 Text("Green flags mark what you want to see more of; red flags mark what you don't. Every flag opens its moment in the replay and counts toward the player's grades.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             }
             Section("Want to see") { ForEach(LensProvider.ruleDefs.filter(\.good)) { row($0) } }
             Section("Don't want to see") { ForEach(LensProvider.ruleDefs.filter { !$0.good }) { row($0) } }

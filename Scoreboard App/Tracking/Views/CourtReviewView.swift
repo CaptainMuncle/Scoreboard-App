@@ -24,10 +24,10 @@ struct CourtReviewView: View {
                                        description: Text("You checked \(next.done) pictures. Thanks: they go into the next court finder."))
             } else {
                 Text("Are the yellow lines on the court's lines?")
-                    .font(.headline)
+                    .font(SD.body(17, weight: .semibold))
                     .multilineTextAlignment(.center)
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.black)
+                    RoundedRectangle(cornerRadius: 8).fill(Color.black)
                     if let image {
                         Image(uiImage: image).resizable().scaledToFit()
                             .accessibilityLabel("Game picture with the court finder's lines drawn in yellow")
@@ -37,14 +37,14 @@ struct CourtReviewView: View {
                 }
                 .aspectRatio(16 / 9, contentMode: .fit)
                 if let n = next {
-                    Text("\(n.done + 1) of \(n.total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(n.done + 1) of \(n.total)").font(SD.body(13).monospacedDigit()).foregroundStyle(.secondary)
                     if let credit = n.credit, !credit.isEmpty {
-                        Text(credit).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                        Text(credit).font(SD.body(11)).foregroundStyle(.secondary).lineLimit(2)
                             .multilineTextAlignment(.center)
                     }
                 }
                 Text("Close counts as right only if every line is within about a line's width.")
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(SD.body(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Spacer(minLength: 0)
                 HStack(spacing: 12) {
                     Button("Skip") { Task { await answer("skip") } }

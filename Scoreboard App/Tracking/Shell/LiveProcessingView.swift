@@ -186,7 +186,7 @@ struct LiveProcessingView: View {
                     content(info)
                 } else if let error {
                     VStack(spacing: 10) {
-                        Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(Theme.amber)
+                        Image(systemName: "wifi.exclamationmark").font(SD.title(34)).foregroundStyle(Theme.amber)
                         Text(error).multilineTextAlignment(.center).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity).padding(.top, 60)
@@ -204,8 +204,7 @@ struct LiveProcessingView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 6) {
                     Circle().fill(step == .done ? Color.gray : Theme.rec).frame(width: 7, height: 7)
-                        .shadow(color: step == .done ? .clear : Theme.rec, radius: 3)
-                    Text(info?.recording == true ? "LIVE" : step == .done ? "DONE" : "WORKING").font(.cond(12)).tracking(1.4)
+                    Text(info?.recording == true ? "LIVE" : step == .done ? "DONE" : "WORKING").font(SD.mono(12, weight: .semibold)).tracking(1.4)
                 }
             }
         }
@@ -271,7 +270,7 @@ struct LiveProcessingView: View {
             courtPanel(p)
             if let g = p.game { statsPanels(p, g) }
             else if step != .upload {
-                Text("Stats appear here after the first 15–20 seconds of work.").font(.footnote).foregroundStyle(.secondary)
+                Text("Stats appear here after the first 15–20 seconds of work.").font(SD.body(13)).foregroundStyle(.secondary)
             }
         }
     }
@@ -279,7 +278,7 @@ struct LiveProcessingView: View {
     private func message(_ icon: String, _ title: String, _ text: String) -> some View {
         VStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 44)).foregroundStyle(Theme.amber)
-            Text(title).font(.title2.weight(.bold))
+            Text(title).font(SD.title(24).weight(.bold))
             Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.top, 50)
@@ -294,11 +293,11 @@ struct LiveProcessingView: View {
                     HStack(spacing: 5) {
                         ZStack {
                             Circle().fill(past ? Theme.go : now ? Theme.clock : Theme.surface)
-                            if past { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black) }
-                            else { Text("\(s.rawValue + 1)").font(.cond(11)).foregroundStyle(now ? .black : .secondary) }
+                            if past { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(SD.ink) }
+                            else { Text("\(s.rawValue + 1)").font(SD.mono(11, weight: .semibold)).foregroundStyle(now ? SD.ink : .secondary) }
                         }
                         .frame(width: 18, height: 18)
-                        Text(s.label.uppercased()).font(.cond(12)).tracking(1.2)
+                        Text(s.label.uppercased()).font(SD.mono(12, weight: .semibold)).tracking(1.2)
                             .foregroundStyle(now ? Theme.clock : past ? .primary : .secondary)
                     }
                 }
@@ -322,9 +321,9 @@ struct LiveProcessingView: View {
 
     private func bar(title: String, fraction: Double, left: String, right: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack { Text(title).font(.headline); Spacer(); Text("\(Int(fraction * 100))%").font(.seg(18)) }
+            HStack { Text(title).font(SD.body(17, weight: .semibold)); Spacer(); Text("\(Int(fraction * 100))%").font(SD.score(18).monospacedDigit()) }
             ProgressView(value: min(1, max(0, fraction))).tint(Theme.clock)
-            HStack { Text(left); Spacer(); Text(right) }.font(.caption).foregroundStyle(.secondary)
+            HStack { Text(left); Spacer(); Text(right) }.font(SD.body(13)).foregroundStyle(.secondary)
         }
         .padding(12)
         .background(Theme.panel)
@@ -339,7 +338,7 @@ struct LiveProcessingView: View {
                 Image(uiImage: frame).resizable().scaledToFit()
             } else {
                 Text(step == .upload ? "WAITING FOR FILM…" : d != nil ? "DETECTIONS ON DEVICE" : "STARTING…")
-                    .font(.cond(13)).tracking(1.4).foregroundStyle(.secondary)
+                    .font(SD.mono(13, weight: .semibold)).tracking(1.4).foregroundStyle(.secondary)
             }
             VStack {
                 HStack {
@@ -348,7 +347,7 @@ struct LiveProcessingView: View {
                         Text(["Uploading", "Detecting", "Building stats", "Done"][step.rawValue].uppercased())
                     }
                     Spacer()
-                    Text(clk(d?.game_t ?? p.seconds_processed ?? 0)).font(.seg(16)).foregroundStyle(Theme.clock)
+                    Text(clk(d?.game_t ?? p.seconds_processed ?? 0)).font(SD.score(16).monospacedDigit()).foregroundStyle(Theme.clock)
                 }
                 Spacer()
                 HStack {
@@ -357,7 +356,7 @@ struct LiveProcessingView: View {
                     if let x = d?.x_realtime, x > 0 { Text(String(format: "%.1f× REAL TIME", x)) }
                 }
             }
-            .font(.cond(11)).tracking(1.4)
+            .font(SD.mono(11, weight: .semibold)).tracking(1.4)
             .shadow(color: .black, radius: 2)
             .padding(10)
         }
@@ -374,7 +373,6 @@ struct LiveProcessingView: View {
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Theme.surface)
                     Rectangle().fill(Theme.clock).frame(width: g.size.width * (total > 0 ? min(1, done / total) : 0))
-                        .shadow(color: Theme.clock.opacity(0.6), radius: 4)
                 }
             }
             .frame(height: 4)
@@ -391,8 +389,8 @@ struct LiveProcessingView: View {
 
     private func cell(_ value: String, _ label: String) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.seg(22)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label.uppercased()).font(.cond(10)).tracking(1.4).foregroundStyle(.secondary)
+            Text(value).font(SD.score(22).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1.4).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -406,7 +404,7 @@ struct LiveProcessingView: View {
                     ForEach(p.feed.dots ?? []) { dot in
                         let pt = toScreen(dot.x, dot.y)
                         VStack(spacing: 1) {
-                            if !dot.label.isEmpty { Text(dot.label).font(.cond(9)).shadow(color: .black, radius: 1) }
+                            if !dot.label.isEmpty { Text(dot.label).font(SD.mono(11, weight: .semibold)).shadow(color: .black, radius: 1) }
                             Circle().fill(teamColor(dot.team)).frame(width: 11, height: 11)
                                 .overlay(Circle().stroke(.black, lineWidth: 1))
                         }
@@ -414,7 +412,7 @@ struct LiveProcessingView: View {
                     }
                     if let b = p.feed.ball, b.count == 2 {
                         let pt = toScreen(b[0], b[1])
-                        Circle().fill(Color.orange).frame(width: 7, height: 7).position(pt)
+                        Circle().fill(SD.ball).frame(width: 7, height: 7).position(pt)
                     }
                 }
             }
@@ -438,16 +436,16 @@ struct LiveProcessingView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(spacing: 4) {
-                    Text(teamName(p, g, 0).uppercased()).font(.cond(14)).tracking(2)
-                    Text("\(g.score?.first ?? 0)").font(.seg(54))
+                    Text(teamName(p, g, 0).uppercased()).font(SD.stat(14)).tracking(2)
+                    Text("\(g.score?.first ?? 0)").font(SD.score(54).monospacedDigit())
                 }.frame(maxWidth: .infinity)
                 VStack(spacing: 6) {
-                    Text(clk(p.feed.analysis?.processed_to ?? p.seconds_processed ?? 0)).font(.seg(26)).foregroundStyle(Theme.clock)
-                    Text(live ? "STATS SO FAR" : "FINAL · FILM").font(.cond(11)).tracking(2).foregroundStyle(.secondary)
+                    Text(clk(p.feed.analysis?.processed_to ?? p.seconds_processed ?? 0)).font(SD.score(26).monospacedDigit()).foregroundStyle(Theme.clock)
+                    Text(live ? "STATS SO FAR" : "FINAL · FILM").font(SD.mono(11, weight: .semibold)).tracking(2).foregroundStyle(.secondary)
                 }
                 VStack(spacing: 4) {
-                    Text(teamName(p, g, 1).uppercased()).font(.cond(14)).tracking(2).foregroundStyle(Theme.away)
-                    Text("\(g.score?.last ?? 0)").font(.seg(54)).foregroundStyle(Theme.away)
+                    Text(teamName(p, g, 1).uppercased()).font(SD.stat(14)).tracking(2).foregroundStyle(Theme.away)
+                    Text("\(g.score?.last ?? 0)").font(SD.score(54).monospacedDigit()).foregroundStyle(Theme.away)
                 }.frame(maxWidth: .infinity)
             }
             .padding(.vertical, 14)
@@ -468,14 +466,14 @@ struct LiveProcessingView: View {
                 Rectangle().fill(teamColor(cur.team)).frame(width: 4)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Text("Possession \(cur.n) · \(teamName(p, g, cur.team))").font(.headline)
+                        Text("Possession \(cur.n) · \(teamName(p, g, cur.team))").font(SD.body(17, weight: .semibold))
                         Spacer()
-                        Text("\(clk(cur.t0))–\(clk(cur.t1))").font(.seg(14))
+                        Text("\(clk(cur.t0))–\(clk(cur.t1))").font(SD.score(14).monospacedDigit())
                     }
-                    Text(possLine(cur)).font(.caption).foregroundStyle(.secondary)
+                    Text(possLine(cur)).font(SD.body(13)).foregroundStyle(.secondary)
                     let r = cur.result ?? ""
                     Text(r.isEmpty ? (live ? "In progress…" : "") : r.capitalized)
-                        .font(.caption.weight(.semibold))
+                        .font(SD.body(13).weight(.semibold))
                         .foregroundStyle(r.hasPrefix("made") ? Theme.go : r.isEmpty ? Theme.clock : Theme.stop)
                 }
                 .padding(.vertical, 12).padding(.trailing, 12)
@@ -494,12 +492,12 @@ struct LiveProcessingView: View {
                 HStack(spacing: 10) {
                     Rectangle().fill(teamColor(q.team)).frame(width: 4, height: 26)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("#\(q.n) \(teamName(p, g, q.team))").font(.subheadline.weight(.semibold))
-                        Text(possLine(q)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("#\(q.n) \(teamName(p, g, q.team))").font(SD.body(15).weight(.semibold))
+                        Text(possLine(q)).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
-                    Text((q.result ?? "—").capitalized).font(.caption)
-                    Text(clk(q.t0)).font(.seg(12)).foregroundStyle(.secondary)
+                    Text((q.result ?? "—").capitalized).font(SD.body(13))
+                    Text(clk(q.t0)).font(SD.score(12).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 Divider().overlay(Theme.line)
@@ -513,10 +511,10 @@ struct LiveProcessingView: View {
             if evs.isEmpty { Text("No plays yet").foregroundStyle(.secondary).padding(12).frame(maxWidth: .infinity, alignment: .leading) }
             ForEach(evs) { e in
                 HStack(spacing: 10) {
-                    Text(clk(e.t)).font(.seg(12)).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
+                    Text(clk(e.t)).font(SD.score(12).monospacedDigit()).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(e.title).font(.subheadline.weight(.semibold))
-                        Text(e.line).font(.caption).foregroundStyle(.secondary)
+                        Text(e.title).font(SD.body(15).weight(.semibold))
+                        Text(e.line).font(SD.body(13)).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
@@ -527,18 +525,18 @@ struct LiveProcessingView: View {
         .hairPanel(padding: 0)
 
         Text(live ? "Stats refresh every 15–30 seconds while it works." : "\(g.players ?? 0) players tracked.")
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(SD.body(13)).foregroundStyle(.secondary)
     }
 
     private func pair(_ label: String, _ a: String, _ b: String) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Text(a).font(.seg(16))
+                Text(a).font(SD.score(16).monospacedDigit())
                 Text("·").foregroundStyle(.secondary)
-                Text(b).font(.seg(16)).foregroundStyle(Theme.away)
+                Text(b).font(SD.score(16).monospacedDigit()).foregroundStyle(Theme.away)
             }
             .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.cond(10)).tracking(1.4).foregroundStyle(.secondary)
+            Text(label).font(SD.mono(11, weight: .semibold)).tracking(1.4).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)

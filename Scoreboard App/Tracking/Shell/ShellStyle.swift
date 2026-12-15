@@ -2,9 +2,9 @@ import SwiftUI
 import CoreText
 
 // Shared look for the film-first shell: scoreboard + camera viewfinder.
-// Black glass, hairline borders, condensed uppercase labels, LED digits, camera corner brackets.
+// Ink panels, hairline borders, mono labels, Inter digits, camera corner brackets.
 
-// ScopedFonts and Font.seg / Font.cond moved to Shared/ScopedFonts.swift so both apps share them.
+// Fonts come from SD (Shared/ScopedDesign.swift): Inter, and JetBrains Mono for tiny labels.
 
 extension Color {
     /// "#RRGGBB"
@@ -22,7 +22,7 @@ struct Eyebrow: View {
     init(_ text: String, color: Color = .secondary) { self.text = text; self.color = color }
     var body: some View {
         Text(text.uppercased())
-            .font(.cond(12))
+            .font(SD.mono(12, weight: .semibold))
             .tracking(1.6)
             .foregroundStyle(color)
     }
@@ -73,14 +73,14 @@ struct ChipButtonStyle: ButtonStyle {
     var on = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.cond(12))
+            .font(SD.mono(12, weight: .semibold))
             .tracking(1)
             .textCase(.uppercase)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .foregroundStyle(on ? Color.black : Color.white)
-            .background(on ? Theme.accent : Color.clear, in: .rect(cornerRadius: 3))
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(on ? Theme.accent : Theme.line2, lineWidth: 1))
+            .foregroundStyle(on ? SD.ink : SD.paper)
+            .background(on ? Theme.accent : Color.clear, in: .rect(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(on ? Theme.accent : Theme.line2, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -117,8 +117,8 @@ struct CategoryKey: View {
         FlowRow(spacing: 10) {
             ForEach(ActionCategory.all) { c in
                 HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 2).fill(c.color).frame(width: 8, height: 8)
-                    Text(c.name.uppercased()).font(.cond(10.5)).tracking(1).foregroundStyle(.secondary)
+                    Circle().fill(c.color).frame(width: 8, height: 8)
+                    Text(c.name.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
                 }
             }
         }

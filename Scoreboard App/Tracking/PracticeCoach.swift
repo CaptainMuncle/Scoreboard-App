@@ -76,13 +76,13 @@ struct PracticeCoachCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Camera coach", systemImage: "camera.viewfinder").font(.subheadline.weight(.bold))
+                Label("Camera coach", systemImage: "camera.viewfinder").font(SD.body(15).weight(.bold))
                 Spacer()
-                if let s = coach.summary { Text(s.section.isEmpty ? "Shooting" : "\(s.section) focus").font(.caption).foregroundStyle(.secondary) }
+                if let s = coach.summary { Text(s.section.isEmpty ? "Shooting" : "\(s.section) focus").font(SD.body(13)).foregroundStyle(.secondary) }
             }
             if let s = coach.summary, let drill = store.currentDrill {
                 ProgressView(value: Double(min(s.reps, s.goal)), total: Double(max(s.goal, 1))) {
-                    Text("\(s.reps) / \(s.goal) \(s.repsLabel)").font(.caption.weight(.semibold))
+                    Text("\(s.reps) / \(s.goal) \(s.repsLabel)").font(SD.body(13).weight(.semibold))
                 }
                 .tint(Theme.clock)
                 HStack(spacing: 10) {
@@ -90,7 +90,7 @@ struct PracticeCoachCard: View {
                     if let q = s.quality { Text("**\(q)%** clean reps") }
                     Spacer(minLength: 0)
                 }
-                .font(.caption)
+                .font(SD.body(13))
                 HStack(spacing: 6) {
                     chip("Spacing", s.mistakes["spacing"] ?? 0)
                     chip("Cutting", s.mistakes["cutting"] ?? 0)
@@ -100,35 +100,35 @@ struct PracticeCoachCard: View {
                     suggestion(sug, drill: drill)
                 }
                 if !s.recentMistakes.isEmpty {
-                    Text("Latest: " + s.recentMistakes.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                    Text("Latest: " + s.recentMistakes.joined(separator: " · ")).font(SD.body(11)).foregroundStyle(.secondary).lineLimit(2)
                 }
             } else {
-                Text(coach.status).font(.caption).foregroundStyle(.secondary)
+                Text(coach.status).font(SD.body(13)).foregroundStyle(.secondary)
             }
         }
         .padding(10)
-        .background(Color.gray.opacity(0.1), in: .rect(cornerRadius: 12))
+        .background(Color.gray.opacity(0.1), in: .rect(cornerRadius: 14))
         .onAppear { coach.watch(store) }
     }
 
     private func chip(_ title: String, _ n: Int) -> some View {
         Text("\(title) \(n)")
-            .font(.caption2.weight(.semibold))
+            .font(SD.body(11).weight(.semibold))
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background((n > 0 ? Color.red : Color.gray).opacity(0.18), in: .capsule)
-            .foregroundStyle(n > 0 ? Color.red : Color.primary)
+            .background((n > 0 ? Theme.stop : Color.gray).opacity(0.18), in: .capsule)
+            .foregroundStyle(n > 0 ? Theme.stop : Color.primary)
     }
 
     private func suggestion(_ s: PracticeInspector.Suggestion, drill: Drill) -> some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(s.text).font(.caption.weight(.semibold))
-                if !s.note.isEmpty { Text(s.note).font(.caption2).foregroundStyle(.secondary) }
+                Text(s.text).font(SD.body(13).weight(.semibold))
+                if !s.note.isEmpty { Text(s.note).font(SD.body(11)).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
             switch s.kind {
             case .switch:
-                Button("Next drill") { dismiss(s, drill); store.goToNextDrill() }.buttonStyle(.borderedProminent).tint(.green)
+                Button("Next drill") { dismiss(s, drill); store.goToNextDrill() }.buttonStyle(SDButtonStyle(.second, onInk: false))
             case .pause:
                 Button("Pause") { dismiss(s, drill); if store.state.clock.isRunning { store.send(.stopClock) } }.buttonStyle(.bordered)
             case .info:
@@ -137,11 +137,11 @@ struct PracticeCoachCard: View {
             Button("Dismiss", systemImage: "xmark") { dismiss(s, drill) }.labelStyle(.iconOnly).buttonStyle(.borderless)
         }
         .padding(8)
-        .background(color(s.kind).opacity(0.15), in: .rect(cornerRadius: 10))
+        .background(color(s.kind).opacity(0.15), in: .rect(cornerRadius: 8))
     }
 
     private func color(_ k: PracticeInspector.Suggestion.Kind) -> Color {
-        switch k { case .switch: .green; case .pause: .orange; case .info: .gray }
+        switch k { case .switch: Theme.go; case .pause: Theme.amber; case .info: .gray }
     }
 
     private func dismiss(_ s: PracticeInspector.Suggestion, _ drill: Drill) {

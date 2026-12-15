@@ -52,7 +52,7 @@ struct TrackingSettingsView: View {
                     LabeledContent("Waiting", value: "\(game.uploads.pending.count) pieces")
                     LabeledContent("Sent", value: "\(game.uploads.uploadedCount)")
                     if let up = game.uploads.uploadMbps { LabeledContent("Upload speed", value: "\(Int(up)) Mbps") }
-                    if let e = game.uploads.lastError { Text(e).font(.caption).foregroundColor(.orange) }
+                    if let e = game.uploads.lastError { Text(e).font(SD.body(13)).foregroundColor(Theme.amber) }
                     Toggle("Keep copies on this device", isOn: $settings.keepLocalCopies)
                     Button("Delete waiting uploads", role: .destructive) { game.uploads.clearAll() }
                 }
@@ -62,7 +62,7 @@ struct TrackingSettingsView: View {
                     Text("• Whole floor in the picture, including the baseline corners if you can.")
                     Text("• Don't move or zoom once the court is set up.")
                     Text("• Plug in power for full games; use Lock exposure once the lights are on.")
-                }.font(.callout)
+                }.font(SD.body(15))
 
                 LegalSection()
             }
@@ -98,7 +98,7 @@ struct TrackingSettingsView: View {
             }
             .pickerStyle(.segmented)
             LabeledContent("Right now", value: quality.current.label)
-            Text(quality.reason).font(.caption).foregroundStyle(.secondary)
+            Text(quality.reason).font(SD.body(13)).foregroundStyle(.secondary)
             if settings.qualityMode == "manual" || showAdvanced {
                 Picker("Resolution", selection: $settings.resolution) {
                     Text("720p").tag("720p"); Text("1080p").tag("1080p")

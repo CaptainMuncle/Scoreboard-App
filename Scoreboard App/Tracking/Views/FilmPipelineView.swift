@@ -106,7 +106,7 @@ struct FilmPipelineView: View {
             steps
             strip
             Text(pipeline.headline)
-                .font(.caption.weight(.semibold))
+                .font(SD.body(13).weight(.semibold))
                 .foregroundStyle(headlineColor)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: pipeline.headline)
@@ -131,7 +131,7 @@ struct FilmPipelineView: View {
                         .symbolEffect(.rotate, isActive: now)
                     Text(step.title.uppercased()).tracking(0.8)
                 }
-                .font(.cond(11))
+                .font(SD.mono(11, weight: .semibold))
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(done ? Theme.go : (now ? Theme.clock : Color.secondary.opacity(0.6)))

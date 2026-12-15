@@ -1,8 +1,9 @@
 import Combine
 import SwiftUI
 
-private let accent = Color(red: 0.88, green: 0.47, blue: 0.18)
-private let panel = Color(red: 0.06, green: 0.09, blue: 0.07).opacity(0.82)
+/// Recording is live, so the camera screen uses ball orange (design guide v6).
+private let accent = SD.ballOnInk
+private let panel = SD.ink.opacity(0.82)
 
 struct TrackingCameraView: View {
     @EnvironmentObject var settings: AppSettings
@@ -115,19 +116,19 @@ struct TrackingCameraView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+                Image(systemName: "xmark").font(SD.title(20).weight(.semibold)).frame(width: 44, height: 44)
             }
             .disabled(camera.isRecording)
             .accessibilityLabel(camera.isRecording ? "Close (stop the game first)" : "Close")
-            Text("SCOPED").font(.system(size: 17, weight: .heavy, design: .monospaced))
-            + Text(" CAM").font(.system(size: 17, weight: .heavy, design: .monospaced)).foregroundColor(accent)
-            Circle().fill(game.serverOK ? Color.green : Color.red).frame(width: 9, height: 9)
-            Text(game.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text("SCOPED").font(SD.mono(17, weight: .bold))
+            + Text(" CAM").font(SD.mono(17, weight: .bold)).foregroundColor(accent)
+            Circle().fill(game.serverOK ? Theme.go : Theme.stop).frame(width: 9, height: 9)
+            Text(game.status).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             if camera.isRecording, let start = game.recordingStarted {
                 HStack(spacing: 6) {
-                    Circle().fill(Color.red).frame(width: 10, height: 10)
-                    Text(elapsed(from: start)).font(.system(.body, design: .monospaced)).bold()
+                    Circle().fill(Theme.rec).frame(width: 10, height: 10)
+                    Text(elapsed(from: start)).font(SD.score(15).monospacedDigit())
                 }
             }
             statusChip(icon: "arrow.up.circle", text: uploads.pending.isEmpty ? "sent \(uploads.uploadedCount)"
@@ -140,13 +141,13 @@ struct TrackingCameraView: View {
             }
             Button { showQualityInfo = true } label: {
                 Text("\(quality.isAuto ? "Auto" : "Manual") · \(quality.current.label)\(quality.currentIsProbe ? " · testing" : "")")
-                    .font(.caption2.monospacedDigit())
+                    .font(SD.body(11).monospacedDigit())
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.white.opacity(0.12), in: Capsule())
             }
             .popover(isPresented: $showQualityInfo) { qualityInfo.padding().frame(width: 320) }
-            Text(camera.lensName).font(.caption2).foregroundStyle(.secondary)
-            Button { showSettings = true } label: { Image(systemName: "gearshape.fill").font(.title3) }
+            Text(camera.lensName).font(SD.body(11)).foregroundStyle(.secondary)
+            Button { showSettings = true } label: { Image(systemName: "gearshape.fill").font(SD.title(20)) }
                 .disabled(camera.isRecording)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
@@ -156,14 +157,14 @@ struct TrackingCameraView: View {
     private var controls: some View {
         VStack(spacing: 12) {
             Toggle("Send score to scoreboard", isOn: $feedScoreboard)
-                .font(.callout)
+                .font(SD.body(15))
                 .fixedSize()
                 .onChange(of: feedScoreboard) { _, on in
                     if on { TrackingHub.shared.resetFeedBaseline() }
                 }
             Button { camera.toggleLock() } label: {
                 Label(camera.locked ? "Exposure locked" : "Lock exposure", systemImage: camera.locked ? "lock.fill" : "lock.open")
-                    .font(.callout)
+                    .font(SD.body(15))
             }
             .buttonStyle(.bordered)
             Button { showGuides.toggle() } label: { Label("Grid", systemImage: "grid") }
@@ -193,18 +194,18 @@ struct TrackingCameraView: View {
                 ZStack {
                     Circle().stroke(Color.white, lineWidth: 4).frame(width: 78, height: 78)
                     if camera.isRecording {
-                        RoundedRectangle(cornerRadius: 6).fill(Color.red).frame(width: 30, height: 30)
+                        RoundedRectangle(cornerRadius: 8).fill(Theme.rec).frame(width: 30, height: 30)
                     } else {
-                        Circle().fill(Color.red).frame(width: 62, height: 62)
+                        Circle().fill(Theme.rec).frame(width: 62, height: 62)
                     }
                 }
             }
             .disabled(game.busy || !camera.authorized)
             Text(camera.isRecording ? "Stop game" : (game.serverOK ? "Start game" : "Start (on this device)"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(SD.body(13)).foregroundStyle(.secondary)
         }
         .padding(12)
-        .background(panel, in: RoundedRectangle(cornerRadius: 16))
+        .background(panel, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func openCourtSetup() async {
@@ -225,27 +226,27 @@ struct TrackingCameraView: View {
         case .working:
             HStack(spacing: 10) {
                 ProgressView()
-                Text("Finding the court lines and hoops…").font(.callout)
+                Text("Finding the court lines and hoops…").font(SD.body(15))
             }
             .padding(12)
-            .background(panel, in: RoundedRectangle(cornerRadius: 12))
+            .background(panel, in: RoundedRectangle(cornerRadius: 14))
         case .found(let hoops):
             HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.go)
                 Text("Court found\(hoops > 0 ? " · \(hoops) hoop\(hoops == 1 ? "" : "s")" : ""). Ready to start.")
-                    .font(.callout)
+                    .font(SD.body(15))
                 Button("Check") { Task { await openCourtSetup() } }.buttonStyle(.bordered)
                 Button { game.autoSetup = .idle } label: { Image(systemName: "xmark") }
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Hide")
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(panel, in: RoundedRectangle(cornerRadius: 12))
+            .background(panel, in: RoundedRectangle(cornerRadius: 14))
         case .failed(let why):
             VStack(alignment: .leading, spacing: 8) {
                 Label("Court not set up automatically", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.bold()).foregroundStyle(Theme.amber)
-                Text(why).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    .font(SD.body(15).bold()).foregroundStyle(Theme.amber)
+                Text(why).font(SD.body(13)).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Set up court") { Task { await openCourtSetup() } }.buttonStyle(.borderedProminent)
                     Button("Try again") { Task { await game.runAutoSetup(force: true) } }.buttonStyle(.bordered)
@@ -253,8 +254,8 @@ struct TrackingCameraView: View {
             }
             .padding(12)
             .frame(maxWidth: 440, alignment: .leading)
-            .background(panel, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.amber, lineWidth: 2))
+            .background(panel, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.amber, lineWidth: 2))
         }
     }
 
@@ -264,25 +265,25 @@ struct TrackingCameraView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 18) {
                 scoreBox(names.first ?? "Home", l.score.first ?? 0)
-                Text("–").font(.title2).foregroundStyle(.secondary)
+                Text("–").font(SD.title(24)).foregroundStyle(.secondary)
                 scoreBox(names.count > 1 ? names[1] : "Away", l.score.count > 1 ? l.score[1] : 0)
             }
             let lag = max(0, (l.session.seconds_received ?? 0) - (l.session.seconds_processed ?? 0))
             Text("stats are \(Int(lag + Double(uploads.pending.count) * settings.segmentSeconds))s behind live · \(l.session.state ?? "")")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(SD.body(11)).foregroundStyle(.secondary)
             if l.session.calibrated == false {
-                Text("Set up the court (top left) to start the stats.").font(.caption).foregroundColor(accent)
+                Text("Set up the court (top left) to start the stats.").font(SD.body(13)).foregroundColor(accent)
             }
             ForEach(Array(l.events.suffix(5).reversed())) { e in
                 HStack(spacing: 6) {
-                    Text(e.shortName).font(.caption.bold()).foregroundColor(e.team == 1 ? accent : .white)
-                    Text(e.shortText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(e.shortName).font(SD.body(13).bold()).foregroundColor(e.team == 1 ? accent : SD.paper)
+                    Text(e.shortText).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: 380, alignment: .leading)
-        .background(panel, in: RoundedRectangle(cornerRadius: 16))
+        .background(panel, in: RoundedRectangle(cornerRadius: 14))
     }
 
     /// Live makes and misses tracked on this device (works with no server).
@@ -290,17 +291,17 @@ struct TrackingCameraView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(onDevice.makes)/\(onDevice.attempts)")
-                    .font(.system(size: 30, weight: .heavy, design: .monospaced))
-                Text("shots made").font(.caption).foregroundStyle(.secondary)
+                    .font(SD.score(30).monospacedDigit())
+                Text("shots made").font(SD.body(13)).foregroundStyle(.secondary)
             }
             if !onDevice.hasRims {
-                Text("Set up the court (tap the rim) to count makes.").font(.caption).foregroundColor(accent)
+                Text("Set up the court (tap the rim) to count makes.").font(SD.body(13)).foregroundColor(accent)
             }
             if !onDevice.hasBallModel {
-                Text("Ball model not in the app: players only.").font(.caption2).foregroundStyle(.secondary)
+                Text("Ball model not in the app: players only.").font(SD.body(11)).foregroundStyle(.secondary)
             }
             Text("on device · \(Int(onDevice.analysedFPS)) fps · ball seen \(Int(onDevice.ballSeenPercent))% · \(onDevice.playersSeen) players")
-                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                .font(SD.body(11).monospacedDigit()).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 ForEach(onDevice.shots.suffix(12)) { s in
                     Circle().fill(s.made ? Theme.go : Theme.stop).frame(width: 9, height: 9)
@@ -309,37 +310,37 @@ struct TrackingCameraView: View {
         }
         .padding(14)
         .frame(maxWidth: 380, alignment: .leading)
-        .background(panel, in: RoundedRectangle(cornerRadius: 16))
+        .background(panel, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var qualityInfo: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(quality.isAuto ? "Auto quality" : "Manual quality").font(.headline)
-            Text(quality.current.label).font(.title3.monospacedDigit().bold())
-            Text(quality.reason).font(.callout)
+            Text(quality.isAuto ? "Auto quality" : "Manual quality").font(SD.body(17, weight: .semibold))
+            Text(quality.current.label).font(SD.title(20).monospacedDigit().bold())
+            Text(quality.reason).font(SD.body(15))
             if let up = quality.uploadMbps ?? uploads.uploadMbps {
-                Text("Upload speed: \(Int(up)) Mbps").font(.caption).foregroundStyle(.secondary)
+                Text("Upload speed: \(Int(up)) Mbps").font(SD.body(13)).foregroundStyle(.secondary)
             }
             if quality.isAuto {
                 Text("SCOPED Cloud tests short clips at higher quality and keeps the cheapest setting that still tracks every player and the ball. It also steps down if the iPad gets hot or the upload can't keep up.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             }
         }
     }
 
     private func scoreBox(_ name: String, _ pts: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name.uppercased()).font(.caption2.bold()).foregroundStyle(.secondary)
-            Text("\(pts)").font(.system(size: 36, weight: .heavy, design: .monospaced))
+            Text(name.uppercased()).font(SD.body(11).bold()).foregroundStyle(.secondary)
+            Text("\(pts)").font(SD.score(36).monospacedDigit())
         }
     }
 
     private func statusChip(icon: String, text: String, warn: Bool) -> some View {
         Label(text, systemImage: icon)
-            .font(.caption)
+            .font(SD.body(13))
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background((warn ? Color.orange : Color.white).opacity(0.15), in: Capsule())
-            .foregroundColor(warn ? .orange : .white)
+            .background((warn ? Theme.amber : SD.paper).opacity(0.15), in: Capsule())
+            .foregroundColor(warn ? Theme.amber : SD.paper)
     }
 
     private func elapsed(from start: Date) -> String {

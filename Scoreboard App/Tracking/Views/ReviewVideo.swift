@@ -196,27 +196,27 @@ private struct FilmFrame: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     ReviewBadge(item: item, number: number, count: count)
-                    Text(item.title.uppercased()).font(.cond(12)).tracking(1)
+                    Text(item.title.uppercased()).font(SD.mono(12, weight: .semibold)).tracking(1)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
                     Spacer()
                     if frozen {
                         Image(systemName: "pause.fill").font(.system(size: 11, weight: .heavy))
-                            .padding(6).background(Theme.clock, in: Circle()).foregroundStyle(.black)
+                            .padding(6).background(Theme.clock, in: Circle()).foregroundStyle(SD.ink)
                     }
                 }
                 Spacer()
                 HStack(alignment: .bottom) {
                     Text(frozen ? item.teach : (note ?? item.why))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(SD.body(13, weight: .semibold))
                         .lineLimit(2)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+                        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
                     Spacer()
                     Watermark()
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(SD.paper)
             .padding(10)
         }
         .environment(\.colorScheme, .dark)
@@ -225,9 +225,9 @@ private struct FilmFrame: View {
 
 private struct Watermark: View {
     var body: some View {
-        Text("SCOPED").font(.cond(11)).tracking(2).foregroundStyle(Theme.clock)
+        Text("SCOPED").font(SD.mono(11, weight: .semibold)).tracking(2).foregroundStyle(Theme.clock)
             .padding(.horizontal, 6).padding(.vertical, 3)
-            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
+            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
     }
 }
 
@@ -239,18 +239,18 @@ private struct TitleCard: View {
         ZStack {
             Theme.background
             VStack(spacing: 12) {
-                Text("COACH REVIEW").font(.cond(14)).tracking(3).foregroundStyle(Theme.clock)
-                Text(review.headline).font(.cond(26)).multilineTextAlignment(.center)
+                Text("COACH REVIEW").font(SD.stat(14)).tracking(3).foregroundStyle(Theme.clock)
+                Text(review.headline).font(SD.title(26)).multilineTextAlignment(.center)
                 HStack(spacing: 18) {
                     Label("\(review.strengths.count) to keep doing", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.go)
                     Label("\(review.fixes.count) to fix", systemImage: "arrow.turn.up.right").foregroundStyle(Theme.stop)
                 }
-                .font(.cond(14))
+                .font(SD.stat(14))
             }
             .padding(30)
             VStack { Spacer(); HStack { Spacer(); Watermark() } }.padding(10)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(SD.paper)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -266,18 +266,18 @@ private struct ItemCard: View {
             Theme.background
             HStack(alignment: .center, spacing: 22) {
                 VStack(spacing: 2) {
-                    Text(item.stat.value).font(.cond(44)).foregroundStyle(color)
-                    Text(item.stat.label.uppercased()).font(.cond(11)).tracking(1.4).foregroundStyle(.secondary)
+                    Text(item.stat.value).font(SD.title(44)).foregroundStyle(color)
+                    Text(item.stat.label.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1.4).foregroundStyle(.secondary)
                 }
                 .frame(width: 120)
                 VStack(alignment: .leading, spacing: 8) {
                     ReviewBadge(item: item, number: number, count: count)
-                    Text(item.title).font(.cond(24)).fixedSize(horizontal: false, vertical: true)
-                    Text(item.why).font(.system(size: 13)).foregroundStyle(.secondary)
+                    Text(item.title).font(SD.title(24)).fixedSize(horizontal: false, vertical: true)
+                    Text(item.why).font(SD.body(13)).foregroundStyle(.secondary)
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: item.isStrength ? "checkmark.circle.fill" : "arrow.turn.up.right")
                             .foregroundStyle(item.isStrength ? Theme.go : Theme.clock)
-                        Text(item.teach).font(.system(size: 13, weight: .semibold))
+                        Text(item.teach).font(SD.body(13, weight: .semibold))
                     }
                 }
                 Spacer(minLength: 0)
@@ -285,7 +285,7 @@ private struct ItemCard: View {
             .padding(.horizontal, 30)
             Rectangle().fill(color).frame(width: 5).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(SD.paper)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -295,11 +295,11 @@ private struct EndCard: View {
         ZStack {
             Theme.background
             VStack(spacing: 8) {
-                Text("SCOPED").font(.cond(34)).tracking(6).foregroundStyle(Theme.clock)
-                Text("Film breakdown made automatically from game video").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("SCOPED").font(SD.title(34)).tracking(6).foregroundStyle(Theme.clock)
+                Text("Film breakdown made automatically from game video").font(SD.body(13)).foregroundStyle(.secondary)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(SD.paper)
         .environment(\.colorScheme, .dark)
     }
 }

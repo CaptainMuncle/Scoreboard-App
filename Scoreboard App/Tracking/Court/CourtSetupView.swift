@@ -118,7 +118,7 @@ struct CourtSetupView: View {
                 Canvas { ctx, _ in draw(ctx, fit: fit) }
                     .allowsHitTesting(false)
                 Text(instruction)
-                    .font(.callout.weight(.semibold))
+                    .font(SD.body(15).weight(.semibold))
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.black.opacity(0.7), in: Capsule())
                     .padding(12)
@@ -198,7 +198,7 @@ struct CourtSetupView: View {
                     let v = toView(img, fit)
                     if started { path.addLine(to: v) } else { path.move(to: v); started = true }
                 }
-                ctx.stroke(path, with: .color(.yellow.opacity(0.85)), lineWidth: 2)
+                ctx.stroke(path, with: .color(Theme.amber.opacity(0.85)), lineWidth: 2)
             }
         }
         for (name, uv) in cal.points {
@@ -212,11 +212,11 @@ struct CourtSetupView: View {
             let c = toView(CGPoint(x: rim.cx, y: rim.cy), fit)
             let w = rim.width_px / pixelSize.width * fit.width
             ctx.stroke(Path(ellipseIn: CGRect(x: c.x - w / 2, y: c.y - w / 6, width: w, height: w / 3)),
-                       with: .color(.orange), lineWidth: 3)
+                       with: .color(SD.ball), lineWidth: 3)
         }
         for t in rimTaps {
             let v = toView(t, fit)
-            ctx.fill(Path(ellipseIn: CGRect(x: v.x - 5, y: v.y - 5, width: 10, height: 10)), with: .color(.orange))
+            ctx.fill(Path(ellipseIn: CGRect(x: v.x - 5, y: v.y - 5, width: 10, height: 10)), with: .color(SD.ball))
         }
     }
 
@@ -238,7 +238,7 @@ struct CourtSetupView: View {
                 .aspectRatio(spec.length / spec.width, contentMode: .fit)
 
                 Text("Basket A is the one on the LEFT of the picture. Near sideline = the side closest to the camera.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
 
                 if let e = cal.errorFeet() {
                     Label(e < 1 ? "Good fit (\(e.formatted(.number.precision(.fractionLength(1)))) ft)"
@@ -250,8 +250,8 @@ struct CourtSetupView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("RIMS").font(.caption.bold()).foregroundStyle(.secondary)
-                    Text("Needed for makes and misses.").font(.caption).foregroundStyle(.secondary)
+                    Text("RIMS").font(SD.body(13).bold()).foregroundStyle(.secondary)
+                    Text("Needed for makes and misses.").font(SD.body(13)).foregroundStyle(.secondary)
                     HStack {
                         Button(cal.rims.contains { $0.court_index == 0 } ? "Redo rim A" : "Set rim A") { mode = .rim(0); rimTaps = [] }
                         Button(cal.rims.contains { $0.court_index == 1 } ? "Redo rim B" : "Set rim B") { mode = .rim(1); rimTaps = [] }
@@ -261,7 +261,7 @@ struct CourtSetupView: View {
 
                 ForEach(spec.landmarks) { lm in
                     HStack {
-                        Text(lm.title).font(.caption)
+                        Text(lm.title).font(SD.body(13))
                         Spacer()
                         if cal.points[lm.id] != nil {
                             Button { cal.points[lm.id] = nil } label: { Image(systemName: "xmark.circle.fill") }
@@ -269,7 +269,7 @@ struct CourtSetupView: View {
                         }
                     }
                     .padding(.vertical, 6).padding(.horizontal, 8)
-                    .background(lm.id == active ? Theme.amber.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                    .background(lm.id == active ? Theme.amber.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                     .onTapGesture { active = lm.id; mode = .point }
                 }
@@ -296,7 +296,7 @@ private struct MiniCourt: View {
             let P = { (x: Double, y: Double) in CGPoint(x: x * sx, y: geo.size.height - y * sy) }
             ZStack {
                 Canvas { ctx, _ in
-                    ctx.fill(Path(CGRect(origin: .zero, size: geo.size)), with: .color(Color(red: 0.78, green: 0.6, blue: 0.38)))
+                    ctx.fill(Path(CGRect(origin: .zero, size: geo.size)), with: .color(SD.court))
                     for line in spec.lines {
                         var p = Path()
                         for (i, q) in line.enumerated() {
@@ -314,8 +314,8 @@ private struct MiniCourt: View {
                         .position(v)
                         .onTapGesture { onPick(lm.id) }
                 }
-                Text("A").font(.caption.bold()).foregroundStyle(.black).position(P(3, spec.width / 2 + 6))
-                Text("B").font(.caption.bold()).foregroundStyle(.black).position(P(spec.length - 3, spec.width / 2 + 6))
+                Text("A").font(SD.body(13).bold()).foregroundStyle(SD.ink).position(P(3, spec.width / 2 + 6))
+                Text("B").font(SD.body(13).bold()).foregroundStyle(SD.ink).position(P(spec.length - 3, spec.width / 2 + 6))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))

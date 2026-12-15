@@ -68,8 +68,8 @@ struct ReviewPage: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(playerKey.flatMap { report.player($0)?.displayName } ?? report.teamName(team))
-                        .font(.cond(14)).tracking(0.8)
-                    Image(systemName: "chevron.down").font(.caption.bold())
+                        .font(SD.stat(14)).tracking(0.8)
+                    Image(systemName: "chevron.down").font(SD.body(13).bold())
                 }
                 .padding(.horizontal, 14).frame(minHeight: 44)
                 .background(Theme.surface, in: Capsule())
@@ -80,22 +80,22 @@ struct ReviewPage: View {
 
     private func header(_ review: CoachReview) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("COACH REVIEW").font(.cond(12)).tracking(1.6).foregroundStyle(Theme.clock)
-            Text(review.headline).font(.cond(20)).fixedSize(horizontal: false, vertical: true)
+            Text("COACH REVIEW").font(SD.mono(12, weight: .semibold)).tracking(1.6).foregroundStyle(Theme.clock)
+            Text(review.headline).font(SD.title(20)).fixedSize(horizontal: false, vertical: true)
             Text("\(review.strengths.count) to keep doing, \(review.fixes.count) to fix, each with the clips that show it.")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(SD.body(15)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 shareButton(review)
                 Spacer()
                 Button { watching = 0 } label: {
-                    Label("Watch", systemImage: "play.fill").font(.cond(15)).tracking(0.8)
+                    Label("Watch", systemImage: "play.fill").font(SD.stat(15)).tracking(0.8)
                         .padding(.horizontal, 20).frame(minHeight: 44)
-                        .background(Theme.clock, in: Capsule()).foregroundStyle(.black)
+                        .background(Theme.clock, in: Capsule()).foregroundStyle(SD.ink)
                 }
             }
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
     }
 
     @ViewBuilder private func shareButton(_ review: CoachReview) -> some View {
@@ -104,7 +104,7 @@ struct ReviewPage: View {
 
     private func section(_ title: String, _ items: [ReviewItem], offset: Int, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased()).font(.cond(13)).tracking(1.4).foregroundStyle(color)
+            Text(title.uppercased()).font(SD.mono(13, weight: .semibold)).tracking(1.4).foregroundStyle(color)
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                 Button { watching = offset + i } label: { row(item, number: i + 1, color: color) }
                     .buttonStyle(.plain)
@@ -114,21 +114,21 @@ struct ReviewPage: View {
 
     private func row(_ item: ReviewItem, number: Int, color: Color) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text("\(number)").font(.cond(18)).foregroundStyle(color).frame(width: 18)
+            Text("\(number)").font(SD.stat(18)).foregroundStyle(color).frame(width: 18)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.headline)
-                Text(item.why).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                Text(item.title).font(SD.body(17, weight: .semibold))
+                Text(item.why).font(SD.body(15)).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(item.stat.value).font(.cond(18))
-                Text(item.stat.label.uppercased()).font(.cond(10)).tracking(1).foregroundStyle(.secondary)
+                Text(item.stat.value).font(SD.stat(18))
+                Text(item.stat.label.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
             }
-            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(color)
+            Image(systemName: "play.circle.fill").font(SD.title(24)).foregroundStyle(color)
         }
         .padding(12)
         .frame(minHeight: 44)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3).padding(.vertical, 8) }
     }
 
@@ -222,7 +222,7 @@ struct ReviewPlayerView: View {
                 ReviewBadge(item: item, number: number(index), count: count(index)).padding(10)
             }
             if let problem {
-                Text(problem).font(.subheadline).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(problem).font(SD.body(15)).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .aspectRatio(16 / 9, contentMode: .fit)
@@ -307,10 +307,10 @@ struct ReviewBadge: View {
 
     var body: some View {
         Text("\(item.isStrength ? "KEEP DOING" : "FIX") \(number)/\(count)")
-            .font(.cond(12)).tracking(1.2)
+            .font(SD.mono(12, weight: .semibold)).tracking(1.2)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(item.isStrength ? Theme.go : Theme.stop, in: RoundedRectangle(cornerRadius: 4))
-            .foregroundStyle(.black)
+            .foregroundStyle(SD.ink)
     }
 }
 
@@ -325,30 +325,30 @@ struct ReviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(item.title).font(.cond(22)).fixedSize(horizontal: false, vertical: true)
+                Text(item.title).font(SD.title(22)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(item.stat.value).font(.cond(26)).foregroundStyle(item.isStrength ? Theme.go : Theme.stop)
-                    Text(item.stat.label.uppercased()).font(.cond(10)).tracking(1).foregroundStyle(.secondary)
+                    Text(item.stat.value).font(SD.title(26)).foregroundStyle(item.isStrength ? Theme.go : Theme.stop)
+                    Text(item.stat.label.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
                 }
             }
-            Text(item.why).font(.subheadline).foregroundStyle(.secondary)
+            Text(item.why).font(SD.body(15)).foregroundStyle(.secondary)
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: item.isStrength ? "checkmark.circle.fill" : "arrow.turn.up.right")
                     .foregroundStyle(item.isStrength ? Theme.go : Theme.clock)
-                Text(item.teach).font(.body.weight(.semibold))
+                Text(item.teach).font(SD.body(15).weight(.semibold))
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
             if let clip {
                 HStack(spacing: 6) {
-                    Text("CLIP \(clipIndex + 1)/\(item.clips.count)").font(.cond(11)).tracking(1.2).foregroundStyle(Theme.clock)
-                    if let note = clip.note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                    Text("CLIP \(clipIndex + 1)/\(item.clips.count)").font(SD.mono(11, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.clock)
+                    if let note = clip.note { Text(note).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(2) }
                 }
             }
             Spacer(minLength: 0)
-            Text("Swipe for the next one").font(.caption2).foregroundStyle(.tertiary)
+            Text("Swipe for the next one").font(SD.body(11)).foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity)
         }
         .padding(16)
@@ -400,7 +400,7 @@ struct ReviewShareButton: View {
             } else if let p = export.progress {
                 HStack(spacing: 8) {
                     ProgressView(value: p).frame(width: 60).tint(Theme.clock)
-                    Text("Making video").font(.caption)
+                    Text("Making video").font(SD.body(13))
                 }
             } else {
                 Button {
@@ -410,7 +410,7 @@ struct ReviewShareButton: View {
                 }
             }
         }
-        .font(.cond(14)).tracking(0.6)
+        .font(SD.stat(14)).tracking(0.6)
         .frame(minHeight: 44)
         .alert("Couldn't make the video", isPresented: Binding(get: { export.problem != nil }, set: { if !$0 { export.problem = nil } })) {
             Button("OK") {}

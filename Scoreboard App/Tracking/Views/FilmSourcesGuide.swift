@@ -39,15 +39,15 @@ struct FilmSourcesGuide: View {
     var body: some View {
         List(Self.sources) { s in
             VStack(alignment: .leading, spacing: 8) {
-                Label(s.id, systemImage: s.icon).font(.headline)
+                Label(s.id, systemImage: s.icon).font(SD.body(17, weight: .semibold))
                 ForEach(Array(s.steps.enumerated()), id: \.offset) { i, step in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(i + 1)").font(.cond(13)).foregroundStyle(Theme.clock).frame(width: 14)
-                        Text(step).font(.subheadline)
+                        Text("\(i + 1)").font(SD.mono(13, weight: .semibold)).foregroundStyle(Theme.clock).frame(width: 14)
+                        Text(step).font(SD.body(15))
                     }
                 }
                 if let tip = s.tip {
-                    Text(tip).font(.footnote).foregroundStyle(.secondary)
+                    Text(tip).font(SD.body(13)).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 4)

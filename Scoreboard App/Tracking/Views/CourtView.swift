@@ -46,7 +46,7 @@ nonisolated enum CourtLines {
     }
 }
 
-private let floorColor = Color(red: 0.13, green: 0.10, blue: 0.07)
+private let floorColor = SD.inkRaised
 private let lineColor = Color.white.opacity(0.35)
 
 /// Team colors used on every court drawing: your team white, opponent blue, refs grey.
@@ -86,8 +86,8 @@ struct HalfCourtView<Overlay: View>: View {
             }
         }
         .aspectRatio(court.width / depth, contentMode: .fit)
-        .background(floorColor, in: .rect(cornerRadius: 12))
-        .clipShape(.rect(cornerRadius: 12))
+        .background(floorColor, in: .rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: 14))
     }
 }
 
@@ -126,7 +126,7 @@ private struct ShotMark: View {
                 Circle().stroke(color, lineWidth: 2).frame(width: 14, height: 14)
             } else {
                 Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .heavy))
+                    .font(SD.stat(13))
                     .foregroundStyle(Theme.stop)
             }
             if highlighted {
@@ -176,7 +176,7 @@ struct FullCourtView<Overlay: View>: View {
             }
         }
         .aspectRatio(court.length / court.width, contentMode: .fit)
-        .background(floorColor, in: .rect(cornerRadius: 10))
-        .clipShape(.rect(cornerRadius: 10))
+        .background(floorColor, in: .rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: 8))
     }
 }
