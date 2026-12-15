@@ -72,7 +72,38 @@ Track Game button, and Vision's old Team tab opens the scoreboard). Each app onl
 4. Move the shared court, players, lines and play file into one Swift package that both apps and
    the watch use, matching the play file in the `play-creator` repo.
 5. Build the native play creator in Bench Tools from that package, then retire the web view.
-6. Restyle the remaining old screens with `SD` parts (practice table on paper, scoreboard in ink).
+6. Done on `design-v6` (see Design v6 below); bundle Inter and JetBrains Mono next.
+
+## Design v6 (branch `design-v6`)
+
+Both apps now follow the Version 6 (Dec 15) design guide and its consistency pass.
+
+- **Tokens** (`Shared/ScopedDesign.swift`): v6 ink and paper colors, element colors for ink and paper,
+  ball orange only for live, recording and makes. Accent: Bench Tools and the watch are fire; Vision is
+  ball orange. Corners 4/8/14, buttons 44, main button 52, score pads 56. Type is Inter
+  (800 titles, scores, clocks; 700 stats; 500 text) and JetBrains Mono for small labels, snapped to the
+  11 to 56 scale. Until the fonts are bundled, the system font stands in.
+- **Removed:** script, condensed and seven-segment fonts (`SevenSegment.ttf` is in `_to_delete/`),
+  grain, glow shadows, old hex colors, odd corner sizes.
+- **New parts** (`Shared/ScopedComponents.swift`): `SDMark`, `SDHeader`, `SDIconButton`,
+  `SDButtonStyle` (main, second, live, end), `SDMainButton`, `.sdMainButton {}`, `SDListRow`.
+- **One layout:** each tab has the SCOPED header (mark, mono label, 28 pt title, at most two icon
+  buttons), its content, and one main button above the tabs.
+  - Bench Tools: Home (main button runs the practice), Practice (Start practice or Next drill; End is
+    in the Now bar), Score (Start/Stop clock; Undo and a More menu in the header, with Next Period,
+    Set Clock, Message, Horn, Possession, Scoreboard Connection and New Game), Library (Open play
+    creator; New drill in the header), You (Connect scoreboard), and the watch.
+  - Vision: Home (Import film; the cloud status is in the header label; recording moved to the Record
+    tab), Games (Replay and Stats switch with a header icon), Record (live Record the court button; the
+    screen-recording tile with its Stop button sits under it), Teams, You (Edit rules and flags).
+
+**Untested:** nothing here has been built. There was no Xcode, no `swiftc`, no simulator and no
+parity check (PARITY.md and `parity_check.py` live on the Mac). Please build both schemes and the watch,
+run the parity check, and look at every tab before merging. Things to watch:
+- Root screens hide the navigation bar; the old Team tab route to the scoreboard has no back button.
+- Fixed type sizes: Dynamic Type no longer scales the text.
+- Play group colors (`ActionCategory`, `SVLens`) still match the website's `js/cats.js`.
+- The Controls widget and the share extension don't compile `Shared/`, so their colors are unchanged.
 
 ## To try it
 
