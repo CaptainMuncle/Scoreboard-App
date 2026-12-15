@@ -10,7 +10,7 @@ struct ScopedWatch_Watch_AppApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
-                .tint(Theme.clock)
+                .tint(SD.accent)
                 .onAppear { model.activate() }
         }
     }

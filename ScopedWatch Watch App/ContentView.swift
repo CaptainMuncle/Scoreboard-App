@@ -12,7 +12,7 @@ struct ContentView: View {
             TimeoutPage(model: model)
         }
         .tabViewStyle(.page)
-        .background(Color.black)
+        .background(SD.ink)
     }
 }
 
@@ -31,7 +31,7 @@ private struct ScorePage: View {
                         let text = Theme.clockText(state.clock.remaining(at: context.date))
                         // Fill the width: "8:00" is about 2.1 digit-heights wide, "10:00" about 2.8.
                         let digits = text.filter(\.isNumber).count
-                        SegmentText(text: text, color: Theme.clock, size: width / (digits > 3 ? 2.9 : 2.2) / 0.72, glow: false)
+                        SegmentText(text: text, color: Theme.score, size: width / (digits > 3 ? 2.9 : 2.2) / 0.72)
                     }
                     .frame(maxWidth: .infinity)
                     .opacity(state.clock.isRunning ? 1 : 0.55)
@@ -61,8 +61,7 @@ private struct ScoreZone: View {
         let score = model.state[side].score
         SegmentText(text: Theme.digits(score, width: score > 99 ? 3 : 2),
                     color: Theme.color(for: side),
-                    size: width / (score > 99 ? 1.9 : 1.3) / 0.72 * 0.9,
-                    glow: false)
+                    size: width / (score > 99 ? 1.9 : 1.3) / 0.72 * 0.9)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
             .onTapGesture { model.send(.points(side, 1)) }
@@ -107,13 +106,13 @@ private struct TimeoutPage: View {
         let color = Theme.color(for: side)
         return VStack(spacing: 0) {
             Text(stat.label)
-                .font(.system(size: 13, weight: .heavy))
+                .font(SD.stat(13))
             Text("\(value)")
-                .font(.system(size: 34, weight: .bold).monospacedDigit())
+                .font(SD.score(34).monospacedDigit())
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(color.opacity(0.18), in: .rect(cornerRadius: 12))
+        .background(Theme.surface, in: .rect(cornerRadius: SD.corner))
         .contentShape(.rect)
         .onTapGesture { model.send(.foul(side, 1)) }
         .gesture(
@@ -134,13 +133,13 @@ private struct TimeoutPage: View {
 
     private func timeoutButton(_ side: TeamSide) -> some View {
         let left = model.state[side].timeoutsLeft
-        let ink = side == .home ? Color.black : Color.white
+        let ink = side == .home ? SD.ink : SD.paper
         return Button {
             model.send(.timeout(side))
         } label: {
             VStack(spacing: 4) {
                 Text("T.O.")
-                    .font(.system(size: 18, weight: .heavy))
+                    .font(SD.stat(17))
                 HStack(spacing: 5) {
                     ForEach(0..<max(model.state.settings.timeoutsPerGame, 1), id: \.self) { index in
                         Circle()
