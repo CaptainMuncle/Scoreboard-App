@@ -105,9 +105,24 @@ run the parity check, and look at every tab before merging. Things to watch:
 - Play group colors (`ActionCategory`, `SVLens`) still match the website's `js/cats.js`.
 - The Controls widget and the share extension don't compile `Shared/`, so their colors are unchanged.
 
+## Matches the website (Dec 15)
+
+The coach web app now lives only at app.scopedsports.com, with the same tabs as SCOPED Vision (Home,
+Games, Record, Teams, You), and its bench pages are gone. So:
+- **SCOPED Vision** has Share watch link on Games and Record, like the web app's main button there. A live
+  link plays from the coach's own computer, so the sheet says to make it at app.scopedsports.com on the
+  computer, sends the scopedsports.com/watch page, and opens the coach web app. You gained an
+  "On the web" section, and Privacy now opens scopedsports.com/privacy (terms and support stay on SCOPED
+  Cloud for now).
+- **Bench Tools** stays the manual scoreboard app (scoreboard, iPad board, watch, practice, drills, play
+  creator). The web app no longer has any of these.
+- All web addresses are in `Shared/ScopedLinks.swift`. No old addresses (scoped-vision.vercel.app,
+  cloud.scoped.app) are left in the apps.
+- `split-projects` and `design-v6` now point at the same commit, so either one builds everything.
+
 ## To try it
 
-1. In Xcode, open the `split-projects` branch.
+1. In Xcode, open the `split-projects` branch (the same commit as `design-v6`).
 2. Pick the **Bench Tools** scheme and run it on your iPhone; then pick **Scoreboard App** for SCOPED Vision.
 3. If Xcode asks about signing for `com.scoped.bench`, let automatic signing register it.
 4. Run the parity check from `CLAUDE.md` before merging.

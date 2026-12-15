@@ -3,7 +3,7 @@ import WebKit
 
 /// The web play creator, shown inside Bench Tools until the native play creator is built.
 struct PlayCreatorWebView: UIViewRepresentable {
-    var url = URL(string: "https://playcreator-five.vercel.app")!
+    var url = ScopedLinks.playCreator
 
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()

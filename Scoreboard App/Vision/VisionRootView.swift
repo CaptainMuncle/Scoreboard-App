@@ -53,14 +53,16 @@ struct VisionRootView: View {
 /// Recording another app (screen recording) is the tile under the explainer.
 struct RecordLaunchView: View {
     @State private var recording = false
+    @State private var sharingWatch = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             SDHeader("Record", kicker: "vision.record · live", onInk: true) {
-                SDLiveTag(text: "LIVE")
+                // Same second step as the web app's Record screen: let parents follow along.
+                SDIconButton("Share watch link", systemImage: "eye", onInk: true) { sharingWatch = true }
             }
             VStack(alignment: .leading, spacing: 12) {
-                Text("Point the phone at the court. SCOPED tracks the hoop, makes and misses while you film, and the game shows up under Games when you stop.")
+                Text("Point the phone at the court. SCOPED tracks the hoop, makes and misses while you film, and the game shows up under Games here and at app.scopedsports.com when you stop.")
                     .font(SD.body(15))
                     .foregroundStyle(SD.mutedOnInk)
                 // Record Hudl, YouTube or any app; shows the timer and a Stop button while it runs.
@@ -79,6 +81,7 @@ struct RecordLaunchView: View {
                 recording = true
             }
         }
+        .sheet(isPresented: $sharingWatch) { WatchLinkSheet() }
         .fullScreenCover(isPresented: $recording) {
             TrackingScreen()
                 .overlay(alignment: .topLeading) {
@@ -121,6 +124,19 @@ struct VisionYouView: View {
                     NavigationLink("Rules and flags") { RulesView() }
                 } footer: {
                     Text("Habits you want and don't want, marked on every game.")
+                }
+
+                Section {
+                    Link(destination: ScopedLinks.coachWebApp) {
+                        Label("Coach app on the web", systemImage: "safari")
+                    }
+                    Link(destination: ScopedLinks.watchPage) {
+                        Label("Watch page for parents", systemImage: "eye")
+                    }
+                } header: {
+                    Text("On the web")
+                } footer: {
+                    Text("app.scopedsports.com has the same games, stats and teams as this app.")
                 }
 
                 LegalSection()

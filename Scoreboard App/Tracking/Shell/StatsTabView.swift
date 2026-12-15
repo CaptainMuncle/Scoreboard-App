@@ -4,6 +4,7 @@ import SwiftUI
 struct StatsTab: View {
     @Binding var tab: AppTab
     @State private var clip: ClipRequest?
+    @State private var sharingWatch = false
     @State private var playerKey: Int?
     @AppStorage("statsPage") private var pageRaw = Page.summary.rawValue
     private var focus: GameFocus { GameFocus.shared }
@@ -18,6 +19,7 @@ struct StatsTab: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
                 SDHeader("Games", kicker: "games.stats · \(page.rawValue.lowercased())", onInk: true) {
+                    SDIconButton("Share watch link", systemImage: "eye", onInk: true) { sharingWatch = true }
                     SDIconButton("Show replay", systemImage: "play.rectangle", onInk: true) { tab = .replay }
                 }
                 GameBar { EmptyView() }
@@ -39,6 +41,7 @@ struct StatsTab: View {
             .toolbar(.hidden, for: .navigationBar)
             .task { await focus.load() }
             .sheet(item: $clip) { ClipPlayerView(request: $0, locator: focus.locator) }
+            .sheet(isPresented: $sharingWatch) { WatchLinkSheet() }
             .navigationDestination(item: $playerKey) { key in
                 if let r = focus.report { PlayerDetailView(report: r, playerKey: key) { clip = $0 } }
             }

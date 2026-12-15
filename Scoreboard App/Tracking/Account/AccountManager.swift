@@ -184,13 +184,12 @@ struct AccountSection: View {
     }
 }
 
-/// Links to the privacy policy, terms and support pages (served by SCOPED Cloud).
+/// Links to the privacy policy (on scopedsports.com) and the terms and support pages
+/// (still served by SCOPED Cloud until the site has its own).
 struct LegalSection: View {
     var body: some View {
         Section("About") {
-            if let url = URL(string: AppSettings.cloudAddress + "/privacy") {
-                Link("Privacy policy", destination: url)
-            }
+            Link("Privacy policy", destination: ScopedLinks.privacy)
             if let url = URL(string: AppSettings.cloudAddress + "/terms") {
                 Link("Terms of use", destination: url)
             }

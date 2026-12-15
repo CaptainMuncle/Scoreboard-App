@@ -4,6 +4,7 @@ import SwiftUI
 /// the players on the floor and the plays around "now" (same design as the website studio).
 struct ReplayTab: View {
     @Binding var tab: AppTab
+    @State private var sharingWatch = false
     @State private var clip: ClipRequest?
     private var focus: GameFocus { GameFocus.shared }
 
@@ -25,6 +26,7 @@ struct ReplayTab: View {
             .background(Theme.background)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SDHeader("Games", kicker: "games.replay", onInk: true) {
+                    SDIconButton("Share watch link", systemImage: "eye", onInk: true) { sharingWatch = true }
                     SDIconButton("Show stats", systemImage: "chart.bar.xaxis", onInk: true) { tab = .stats }
                 }
                 .background(Theme.background)
@@ -32,6 +34,7 @@ struct ReplayTab: View {
             .toolbar(.hidden, for: .navigationBar)
             .task { await focus.load() }
             .sheet(item: $clip) { ClipPlayerView(request: $0, locator: focus.locator) }
+            .sheet(isPresented: $sharingWatch) { WatchLinkSheet() }
         }
     }
 }
