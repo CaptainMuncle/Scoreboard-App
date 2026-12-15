@@ -1,7 +1,9 @@
 import AuthenticationServices
 import SwiftUI
 
-/// The app's home: record a game, import film, and open any game's stats.
+/// The app's home: games and film on their way, and any game's stats.
+/// Design v6: SCOPED header (cloud status in the kicker, settings icon), the list, and one main
+/// button, Import film. Recording lives in the Record tab; a live recording still shows here.
 struct GamesHomeView: View {
     private let hub = TrackingHub.shared
     @ObservedObject private var game = TrackingHub.shared.game
@@ -24,13 +26,12 @@ struct GamesHomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    actions
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    ScreenRecordTile()
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                if ScreenRecorder.shared.isRecording {
+                    Section {
+                        ScreenRecordTile()
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                 }
 
                 if camera.isRecording || game.live != nil {
@@ -56,7 +57,7 @@ struct GamesHomeView: View {
                         connectCard
                     } else if let error = library.loadError {
                         Label(error, systemImage: "wifi.exclamationmark")
-                            .font(.subheadline)
+                            .font(SD.body(15))
                             .foregroundStyle(Theme.amber)
                     } else if ownGames.isEmpty && !library.loading {
                         Text("No games yet. Record one or import film.")
@@ -109,13 +110,13 @@ struct GamesHomeView: View {
                     NavigationLink(value: GameSource.demo) {
                         HStack(spacing: 12) {
                             Image(systemName: "sparkles.tv")
-                                .font(.title3)
-                                .foregroundStyle(Theme.amber)
+                                .font(SD.title(20))
+                                .foregroundStyle(SD.accentOnInk)
                                 .frame(width: 36)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Demo game").font(.headline)
+                                Text("Demo game").font(SD.body(17, weight: .semibold))
                                 Text("Sample stats to explore.")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(SD.body(13)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -124,15 +125,19 @@ struct GamesHomeView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Theme.background)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("Home", kicker: cloudKicker, onInk: true) {
+                    SDIconButton("Tracking settings", systemImage: "gearshape", onInk: true) { showingSettings = true }
+                }
+                .background(Theme.background)
+            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Games")
             .navigationDestination(for: GameSource.self) { GameDetailView(source: $0) }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { serverStatus }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Tracking settings", systemImage: "gearshape") { showingSettings = true }
-                }
-            }
             .refreshable { await reload() }
+            .sdMainButton(onInk: true) {
+                SDMainButton("Import film", systemImage: "square.and.arrow.down", onInk: true) { showingImport = true }
+            }
         }
         .task {
             #if DEBUG
@@ -187,38 +192,18 @@ struct GamesHomeView: View {
 
     // MARK: Pieces
 
-    private var actions: some View {
-        HStack(spacing: 12) {
-            BigAction(title: "Record game", subtitle: "Live camera", systemImage: "video.fill", tint: Theme.clock) {
-                showingRecorder = true
-            }
-            BigAction(title: "Import film", subtitle: "Photos, Files, link", systemImage: "square.and.arrow.down.fill", tint: Theme.away) {
-                showingImport = true
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var serverStatus: some View {
-        Button { showingSettings = true } label: {
-            HStack(spacing: 6) {
-                Circle().fill(game.serverOK ? Theme.go : Theme.stop).frame(width: 8, height: 8)
-                Text(game.serverOK ? "SCOPED Cloud" : (settings.hasServer ? "Offline" : "Not signed in"))
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-            }
-        }
-        .accessibilityLabel(game.serverOK ? "Connected to SCOPED Cloud. Open tracking settings"
-                            : "Not connected to SCOPED Cloud. Open tracking settings")
+    /// Cloud status for the header's small label (the old toolbar status pill).
+    private var cloudKicker: String {
+        "vision.cloud = " + (game.serverOK ? "online" : (settings.hasServer ? "offline" : "signed out"))
     }
 
     /// Not signed in yet: one tap to start using SCOPED Cloud.
     private var connectCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Track games on SCOPED Cloud", systemImage: "icloud.and.arrow.up")
-                .font(.headline)
+                .font(SD.body(17, weight: .semibold))
             Text("Sign in and every game you record or import gets full stats, shot charts and replays. Free.")
-                .font(.subheadline)
+                .font(SD.body(15))
                 .foregroundStyle(.secondary)
             SignInWithAppleButton(.signIn) { account.configure($0) } onCompletion: { r in
                 Task {
@@ -231,7 +216,7 @@ struct GamesHomeView: View {
             .frame(height: 44)
             .disabled(account.working)
             if account.working { ProgressView() }
-            if let e = account.error { Text(e).font(.caption).foregroundStyle(Theme.amber) }
+            if let e = account.error { Text(e).font(SD.body(13)).foregroundStyle(Theme.amber) }
         }
         .padding(.vertical, 6)
     }
@@ -239,15 +224,15 @@ struct GamesHomeView: View {
     private var liveCard: some View {
         Button { showingRecorder = true } label: {
             HStack {
-                Circle().fill(camera.isRecording ? Theme.stop : .gray).frame(width: 10, height: 10)
+                Circle().fill(camera.isRecording ? Theme.rec : SD.mutedOnInk).frame(width: 10, height: 10)
                 VStack(alignment: .leading) {
-                    Text(camera.isRecording ? "Recording" : "Last recording").font(.headline)
-                    Text(game.sessionName).font(.caption).foregroundStyle(.secondary)
+                    Text(camera.isRecording ? "Recording" : "Last recording").font(SD.body(17, weight: .semibold))
+                    Text(game.sessionName).font(SD.body(13)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let live = game.live {
                     Text("\(live.score.first ?? 0) – \(live.score.count > 1 ? live.score[1] : 0)")
-                        .font(.title2.monospacedDigit().weight(.heavy))
+                        .font(SD.title(24).monospacedDigit().weight(.heavy))
                 }
             }
         }
@@ -267,16 +252,16 @@ private struct BigAction: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: systemImage)
-                    .font(.title2)
+                    .font(SD.title(24))
                     .foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(SD.body(17, weight: .semibold))
+                    Text(subtitle).font(SD.body(13)).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
             .padding(14)
-            .background(Theme.surface, in: .rect(cornerRadius: 16))
+            .background(Theme.surface, in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
     }
@@ -287,15 +272,15 @@ private struct LocalGameRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(game.name).font(.headline).lineLimit(1)
+            Text(game.name).font(SD.body(17, weight: .semibold)).lineLimit(1)
             HStack(spacing: 6) {
                 Text("\(game.homeName) \(game.homePts) – \(game.awayPts) \(game.awayName)")
                 Text("·")
                 Text(game.createdDate, format: .dateTime.month(.abbreviated).day())
                 Text("·")
-                Text("Ready").foregroundStyle(.green)
+                Text("Ready").foregroundStyle(Theme.go)
             }
-            .font(.caption)
+            .font(SD.body(13))
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
@@ -319,17 +304,17 @@ private struct GameRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 if summary.example == true {
-                    Text("EXAMPLE").font(.caption2.bold())
+                    Text("EXAMPLE").font(SD.body(11).bold())
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(Theme.amber.opacity(0.25), in: Capsule())
                 }
                 Text(summary.name.isEmpty ? "Untitled game" : summary.name.replacingOccurrences(of: "Example: ", with: ""))
-                    .font(.headline)
+                    .font(SD.body(17, weight: .semibold))
                     .lineLimit(1)
             }
             if summary.example == true, let credit = summary.credit {
                 Text(credit + (summary.court_guessed == true ? " · court guessed" : ""))
-                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    .font(SD.body(11)).foregroundStyle(.secondary).lineLimit(1)
             }
             HStack(spacing: 6) {
                 if let names = summary.team_names, names.count == 2 {
@@ -343,7 +328,7 @@ private struct GameRow: View {
                 Text(UploadStatus.shared.text(for: summary.id) ?? summary.statusText)
                     .foregroundStyle(statusColor)
             }
-            .font(.caption)
+            .font(SD.body(13))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             if inProgress {
@@ -368,24 +353,24 @@ private struct ImportRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(job.name).font(.headline).lineLimit(1)
+                Text(job.name).font(SD.body(17, weight: .semibold)).lineLimit(1)
                 Spacer()
                 if case .failed = job.phase {
                     Button("Dismiss") { library.dismissImport(job) }
-                        .font(.caption)
+                        .font(SD.body(13))
                 }
             }
             if case .uploading(let p) = job.phase {
                 ProgressView(value: p).tint(Theme.away)
-                Text(job.statusText).font(.caption).foregroundStyle(.secondary)
+                Text(job.statusText).font(SD.body(13)).foregroundStyle(.secondary)
             } else if job.pieceCount != nil || isFailed {
                 FilmPipelineView(pipeline: .make(job: job, summary: library.sessions.first { $0.id == job.sessionID }))
                 if case .paused = job.phase {
-                    Text(job.statusText).font(.caption).foregroundStyle(Theme.amber)
+                    Text(job.statusText).font(SD.body(13)).foregroundStyle(Theme.amber)
                 }
             } else {
                 Text(job.statusText)
-                    .font(.caption)
+                    .font(SD.body(13))
                     .foregroundStyle(.secondary)
             }
         }

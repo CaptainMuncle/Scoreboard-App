@@ -51,7 +51,7 @@ struct PlayersTab: View {
                         }
                         .id(profileTick)
                         Text(focus.lens == nil ? "Grades appear once the film is read." : "Grades compare each player to the level set on the Team tab, from this game's film. Tap a card to add a photo, height, weight and age.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(SD.body(13)).foregroundStyle(.secondary)
                     } else {
                         FocusNotReady(focus: focus)
                     }
@@ -60,6 +60,10 @@ struct PlayersTab: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("Teams", kicker: "teams.cards" + (focus.report.map { " · " + $0.teamName(team).lowercased() } ?? ""), onInk: true)
+                    .background(Theme.background)
+            }
             .toolbar(.hidden, for: .navigationBar)
             .task { await focus.load() }
             .navigationDestination(for: Int.self) { key in
@@ -82,23 +86,23 @@ struct PlayerCard: View {
         let s = player.stats
         VStack(spacing: 6) {
             HStack(alignment: .top) {
-                Text(player.number.isEmpty ? "–" : player.number).font(.seg(26)).foregroundStyle(teamColor(player.team))
+                Text(player.number.isEmpty ? "–" : player.number).font(SD.score(26).monospacedDigit()).foregroundStyle(teamColor(player.team))
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(grades?.overall.map { "\(Int($0.rounded()))" } ?? "–").font(.seg(20)).foregroundStyle(Theme.accent)
-                    Text("OVR").font(.cond(9)).tracking(1.2).foregroundStyle(.secondary)
+                    Text(grades?.overall.map { "\(Int($0.rounded()))" } ?? "–").font(SD.score(20).monospacedDigit()).foregroundStyle(Theme.accent)
+                    Text("OVR").font(SD.mono(11, weight: .semibold)).tracking(1.2).foregroundStyle(.secondary)
                 }
             }
             PlayerFace(player: player, profile: profile, size: 64)
             Text((player.name.isEmpty ? player.displayName : player.name).uppercased())
-                .font(.cond(14)).tracking(1).lineLimit(1).minimumScaleFactor(0.7)
-            Text(meta).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .font(SD.stat(14)).tracking(1).lineLimit(1).minimumScaleFactor(0.7)
+            Text(meta).font(SD.body(11)).foregroundStyle(.secondary).lineLimit(1)
             if let g = grades {
                 HStack(spacing: 0) {
                     ForEach(g.skills, id: \.letter) { k in
                         VStack(spacing: 0) {
-                            Text(k.letter).font(.cond(10)).foregroundStyle(.secondary)
-                            Text(k.grade ?? "–").font(.cond(11)).foregroundStyle(gradeColor(k.grade))
+                            Text(k.letter).font(SD.mono(11, weight: .semibold)).foregroundStyle(.secondary)
+                            Text(k.grade ?? "–").font(SD.mono(11, weight: .semibold)).foregroundStyle(gradeColor(k.grade))
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -110,10 +114,9 @@ struct PlayerCard: View {
             }
         }
         .padding(8)
-        .background(LinearGradient(colors: [Color(red: 0.07, green: 0.08, blue: 0.1), Color(red: 0.027, green: 0.03, blue: 0.04)], startPoint: .top, endPoint: .bottom),
-                    in: .rect(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line2, lineWidth: 1))
-        .overlay(alignment: .top) { Rectangle().fill(teamColor(player.team)).frame(height: 3).clipShape(.rect(topLeadingRadius: 6, topTrailingRadius: 6)) }
+        .background(SD.inkRaised, in: .rect(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line2, lineWidth: 1))
+        .overlay(alignment: .top) { Rectangle().fill(teamColor(player.team)).frame(height: 3).clipShape(.rect(topLeadingRadius: 8, topTrailingRadius: 8)) }
     }
 
     private var meta: String {
@@ -123,8 +126,8 @@ struct PlayerCard: View {
 
     private func mini(_ v: String, _ l: String) -> some View {
         VStack(spacing: 0) {
-            Text(v).font(.seg(15))
-            Text(l).font(.cond(9)).tracking(1).foregroundStyle(.secondary)
+            Text(v).font(SD.score(15).monospacedDigit())
+            Text(l).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -133,9 +136,9 @@ struct PlayerCard: View {
 func gradeColor(_ g: String?) -> Color {
     switch g?.first ?? " " {
     case "A": Theme.go
-    case "B": Color(red: 0.61, green: 0.88, blue: 0.36)
+    case "B": SD.Playstyle.earth.textOnInk.opacity(0.75)
     case "C": Theme.amber
-    case "D": Color(red: 1, green: 0.54, blue: 0.24)
+    case "D": SD.Playstyle.fire.textOnInk.opacity(0.75)
     case "F": Theme.stop
     default: .secondary
     }
@@ -149,12 +152,12 @@ struct PlayerFace: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(red: 0.05, green: 0.06, blue: 0.07))
+            Circle().fill(SD.inkRaised2)
             if let d = profile.photo, let img = UIImage(data: d) {
                 Image(uiImage: img).resizable().scaledToFill()
             } else {
                 Text(player.number.isEmpty ? String((player.name.isEmpty ? player.label : player.name).prefix(2)) : player.number)
-                    .font(.cond(size * 0.36))
+                    .font(SD.stat(size * 0.36))
                     .foregroundStyle(teamColor(player.team))
             }
         }
@@ -200,9 +203,9 @@ struct SkillWebChart: View {
             }
             for (i, s) in LensProvider.skillOrder.enumerated() {
                 let q = pt(i, 1.22)
-                ctx.draw(Text(s.letter).font(.cond(12)).foregroundStyle(.white), at: CGPoint(x: q.x, y: q.y - 6))
+                ctx.draw(Text(s.letter).font(SD.mono(12, weight: .semibold)).foregroundStyle(SD.paper), at: CGPoint(x: q.x, y: q.y - 6))
                 if let gr = grades?.skill(s.letter)?.grade {
-                    ctx.draw(Text(gr).font(.cond(11)).foregroundStyle(gradeColor(gr)), at: CGPoint(x: q.x, y: q.y + 8))
+                    ctx.draw(Text(gr).font(SD.mono(11, weight: .semibold)).foregroundStyle(gradeColor(gr)), at: CGPoint(x: q.x, y: q.y + 8))
                 }
             }
         }
@@ -230,10 +233,10 @@ struct PlayerCardPage: View {
                     HStack(spacing: 14) {
                         PlayerFace(player: player, profile: profile, size: 96)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(player.number.isEmpty ? "–" : player.number).font(.seg(36)).foregroundStyle(teamColor(player.team))
-                            Text((player.name.isEmpty ? player.displayName : player.name).uppercased()).font(.cond(22)).tracking(1.4)
+                            Text(player.number.isEmpty ? "–" : player.number).font(SD.score(36).monospacedDigit()).foregroundStyle(teamColor(player.team))
+                            Text((player.name.isEmpty ? player.displayName : player.name).uppercased()).font(SD.title(22)).tracking(1.4)
                             Text([report.teamName(player.team), profile.position].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(SD.body(13)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("Edit") { editing = true }.buttonStyle(ChipButtonStyle())
@@ -252,15 +255,15 @@ struct PlayerCardPage: View {
                         HStack(spacing: 6) {
                             ForEach(g.skills, id: \.letter) { k in
                                 VStack(spacing: 2) {
-                                    Text(k.grade ?? "–").font(.cond(18)).foregroundStyle(gradeColor(k.grade))
-                                    Text(k.name.components(separatedBy: " ").first?.uppercased() ?? "").font(.cond(9)).foregroundStyle(.secondary)
+                                    Text(k.grade ?? "–").font(SD.stat(18)).foregroundStyle(gradeColor(k.grade))
+                                    Text(k.name.components(separatedBy: " ").first?.uppercased() ?? "").font(SD.mono(11, weight: .semibold)).foregroundStyle(.secondary)
                                 }
                                 .frame(maxWidth: .infinity).padding(.vertical, 6)
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))
                             }
                         }
                     } else {
-                        Text("Grades appear once the film is read.").font(.caption).foregroundStyle(.secondary)
+                        Text("Grades appear once the film is read.").font(SD.body(13)).foregroundStyle(.secondary)
                     }
                 }
                 .cameraFrame(padding: 14)
@@ -269,7 +272,7 @@ struct PlayerCardPage: View {
                     PlayerDetailView(report: report, playerKey: player.key) { clip = $0 }
                 } label: {
                     HStack {
-                        Text("Film numbers: shot chart, plays, movement").font(.subheadline)
+                        Text("Film numbers: shot chart, plays, movement").font(SD.body(15))
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                     }
@@ -296,8 +299,8 @@ struct PlayerCardPage: View {
 
     private func info(_ v: String, _ l: String) -> some View {
         VStack(spacing: 2) {
-            Text(v.isEmpty ? "–" : v).font(.seg(17)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(l.uppercased()).font(.cond(9)).tracking(1).foregroundStyle(.secondary)
+            Text(v.isEmpty ? "–" : v).font(SD.score(17).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(l.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 6)
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line, lineWidth: 1))

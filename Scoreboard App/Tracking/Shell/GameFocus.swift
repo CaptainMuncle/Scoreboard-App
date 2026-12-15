@@ -128,17 +128,18 @@ struct GameBar<Trailing: View>: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(focus.source.name.uppercased()).font(.cond(15)).tracking(1).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                    Text(focus.source.name.uppercased()).font(SD.stat(15)).tracking(1).lineLimit(1)
+                    Image(systemName: "chevron.down").font(SD.body(11).weight(.bold))
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Theme.panel, in: .rect(cornerRadius: 4))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line2, lineWidth: 1))
+                .foregroundStyle(SD.paper)
+                .padding(.horizontal, 12)
+                .frame(minHeight: SD.minTouch)
+                .background(Theme.panel, in: .rect(cornerRadius: SD.cornerMedium))
+                .overlay(RoundedRectangle(cornerRadius: SD.cornerMedium).stroke(Theme.line, lineWidth: 1.5))
             }
             if let r = focus.report {
                 Text("\(r.teamName(0)) vs \(r.teamName(1)) · \(StatFormat.clock(r.meta.durationS))")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
             trailing()
@@ -152,11 +153,11 @@ struct FocusNotReady: View {
     var body: some View {
         VStack(spacing: 14) {
             if let e = focus.loadError {
-                Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(Theme.amber)
+                Image(systemName: "wifi.exclamationmark").font(SD.title(34)).foregroundStyle(Theme.amber)
                 Text(e).multilineTextAlignment(.center)
             } else if let s = focus.summary, s.has_report != true {
                 ProgressView(value: s.progress ?? 0).tint(Theme.accent).frame(maxWidth: 240)
-                Text(s.statusText).font(.headline)
+                Text(s.statusText).font(SD.body(17, weight: .semibold))
                 Text("Stats fill in while it works.").foregroundStyle(.secondary)
                 if s.isWorking || (s.segments_received ?? 0) > 0 {
                     NavigationLink { LiveProcessingView(sessionID: s.id) } label: {
@@ -165,7 +166,8 @@ struct FocusNotReady: View {
                             Text("Watch it live")
                         }
                     }
-                    .buttonStyle(.borderedProminent).tint(Theme.clock)
+                    .buttonStyle(SDButtonStyle(.live, onInk: true))
+                    .frame(maxWidth: 240)
                 }
             } else {
                 ProgressView()

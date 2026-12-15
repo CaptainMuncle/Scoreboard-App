@@ -11,9 +11,7 @@ struct ReplayTab: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    GameBar {
-                        Button("Stats") { tab = .stats }.buttonStyle(ChipButtonStyle())
-                    }
+                    GameBar { EmptyView() }
                     if let r = focus.report {
                         StudioView(report: r, lens: focus.lens) { clip = $0 }
                             .id(focus.source.id)
@@ -25,6 +23,12 @@ struct ReplayTab: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.background)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("Games", kicker: "games.replay", onInk: true) {
+                    SDIconButton("Show stats", systemImage: "chart.bar.xaxis", onInk: true) { tab = .stats }
+                }
+                .background(Theme.background)
+            }
             .toolbar(.hidden, for: .navigationBar)
             .task { await focus.load() }
             .sheet(item: $clip) { ClipPlayerView(request: $0, locator: focus.locator) }
@@ -115,9 +119,9 @@ struct StudioView: View {
                 Text("● \(report.teamName(team).uppercased()) BALL").foregroundStyle(teamColor(team))
             }
         }
-        .font(.cond(11))
+        .font(SD.mono(11, weight: .semibold))
         .tracking(1.2)
-        .foregroundStyle(.white.opacity(0.85))
+        .foregroundStyle(SD.paper.opacity(0.85))
         .padding(8)
         .allowsHitTesting(false)
     }
@@ -158,7 +162,7 @@ struct StudioView: View {
                     }
                     if let n = numbers[p.key], !n.isEmpty, r > 5 {
                         ctx.draw(Text(n).font(.system(size: max(7, r * 1.05), weight: .bold))
-                            .foregroundStyle(team == 0 ? Color.black : Color.white), at: c)
+                            .foregroundStyle(team == 0 ? SD.ink : SD.paper), at: c)
                     }
                     if showFeet, team != 2, let f = m.feet(p.key, at: t, around: (p.x, p.y)) {
                         let fr = max(1.8, 0.32 * ftPx)
@@ -285,18 +289,18 @@ struct StudioView: View {
             HStack {
                 Text(playCountText).foregroundStyle(.secondary)
                 Spacer()
-                Text(StatFormat.clock(t)).font(.seg(18)).foregroundStyle(.white)
+                Text(StatFormat.clock(t)).font(SD.score(18).monospacedDigit()).foregroundStyle(SD.paper)
             }
-            .font(.caption.monospacedDigit().bold())
+            .font(SD.body(13).monospacedDigit().bold())
             .padding(.horizontal, 10)
 
             HStack {
                 Button { cycleSpeed() } label: {
                     Text(speedLabel)
-                        .font(.subheadline.bold().monospacedDigit())
+                        .font(SD.body(15).bold().monospacedDigit())
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
-                        .foregroundStyle(speed == 1 ? Color.white.opacity(0.55) : Theme.accent)
+                        .foregroundStyle(speed == 1 ? SD.paper.opacity(0.55) : Theme.accent)
                 }
                 .accessibilityLabel("Speed \(speedLabel). Tap to change")
                 Spacer()
@@ -304,11 +308,11 @@ struct StudioView: View {
                 Spacer()
                 Button { playing ? pause() : play() } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.title2.weight(.bold))
+                        .font(SD.title(24).weight(.bold))
                         .offset(x: playing ? 0 : 2)
                         .frame(width: 60, height: 60)
                         .background(Circle().fill(Theme.accent))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(SD.ink)
                 }
                 .accessibilityLabel(playing ? "Pause" : "Play")
                 Spacer()
@@ -316,10 +320,10 @@ struct StudioView: View {
                 Spacer()
                 Button { onClip(ClipRequest(title: "Video at \(StatFormat.clock(t))", at: t)) } label: {
                     Image(systemName: "film")
-                        .font(.title3)
+                        .font(SD.title(20))
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(SD.paper.opacity(0.7))
                 }
                 .accessibilityLabel("Watch the video here")
             }
@@ -338,17 +342,17 @@ struct StudioView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 2)
-        .background(Color(red: 0.02, green: 0.024, blue: 0.027))
+        .background(SD.ink)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
     private func stepButton(_ direction: Int) -> some View {
         Button { jump(direction) } label: {
             Image(systemName: direction < 0 ? "backward.end.fill" : "forward.end.fill")
-                .font(.title3.weight(.bold))
+                .font(SD.title(20).weight(.bold))
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
-                .foregroundStyle(.white)
+                .foregroundStyle(SD.paper)
         }
         .accessibilityLabel(direction < 0 ? "Previous play" : "Next play")
     }
@@ -392,11 +396,11 @@ struct StudioView: View {
                 HStack {
                     Eyebrow("Plays")
                     Spacer()
-                    Text("\(events.filter { $0.t <= t }.count)/\(events.count)").font(.seg(12)).foregroundStyle(.tertiary)
+                    Text("\(events.filter { $0.t <= t }.count)/\(events.count)").font(SD.score(12).monospacedDigit()).foregroundStyle(.tertiary)
                 }
                 let items = feed
                 if items.isEmpty {
-                    Text("No plays here.").font(.caption).foregroundStyle(.secondary)
+                    Text("No plays here.").font(SD.body(13)).foregroundStyle(.secondary)
                 }
                 ForEach(items) { item in
                     Button { seek(item.t - 1.5) } label: { feedRow(item) }
@@ -425,12 +429,12 @@ struct StudioView: View {
         return Button { select(k) } label: {
             HStack(spacing: 8) {
                 Text(p?.number.isEmpty == false ? p!.number : "?")
-                    .font(.cond(12))
+                    .font(SD.mono(12, weight: .semibold))
                     .frame(width: 24, height: 24)
                     .background(teamColor(team), in: Circle())
-                    .foregroundStyle(team == 0 ? Color.black : Color.white)
+                    .foregroundStyle(team == 0 ? SD.ink : SD.paper)
                 Text(p.map { $0.name.isEmpty ? $0.displayName : $0.name } ?? "Player")
-                    .font(.subheadline).lineLimit(1)
+                    .font(SD.body(15)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(5)
@@ -445,7 +449,7 @@ struct StudioView: View {
         if let k = selected, let p = report.player(k) {
             let mine = events.filter { $0.playerKey == k || $0.otherKey == k }
             VStack(alignment: .leading, spacing: 8) {
-                Text(p.displayName.uppercased()).font(.cond(18)).tracking(1).foregroundStyle(teamColor(p.team))
+                Text(p.displayName.uppercased()).font(SD.stat(18)).tracking(1).foregroundStyle(teamColor(p.team))
                 HStack(spacing: 6) {
                     stat(speedNow(k), "mph now")
                     stat("\(p.stats.int("pts"))", "pts")
@@ -453,15 +457,15 @@ struct StudioView: View {
                 }
                 if let d = lens?.defense[k], d.onBall + d.deny + d.gap + d.help + d.out > 0 {
                     Text("Defense: on ball \(pct(d.onBall)) · deny \(pct(d.deny)) · gap \(pct(d.gap)) · help \(pct(d.help))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(SD.body(13)).foregroundStyle(.secondary)
                 }
                 if let last = mine.last(where: { $0.t <= t }) {
-                    Text("Last: \(StatFormat.eventTitle(last)) at \(StatFormat.clock(last.t))").font(.caption).foregroundStyle(.secondary)
+                    Text("Last: \(StatFormat.eventTitle(last)) at \(StatFormat.clock(last.t))").font(SD.body(13)).foregroundStyle(.secondary)
                 }
             }
             .padding(.top, 4)
         } else {
-            Text("Tap a player to follow them.").font(.caption).foregroundStyle(.secondary)
+            Text("Tap a player to follow them.").font(SD.body(13)).foregroundStyle(.secondary)
         }
     }
 
@@ -469,8 +473,8 @@ struct StudioView: View {
 
     private func stat(_ v: String, _ l: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.seg(18)).foregroundStyle(.white)
-            Text(l.uppercased()).font(.cond(10)).tracking(1).foregroundStyle(.secondary)
+            Text(v).font(SD.score(18).monospacedDigit()).foregroundStyle(SD.paper)
+            Text(l.uppercased()).font(SD.mono(11, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
@@ -505,17 +509,17 @@ struct StudioView: View {
 
     private func feedRow(_ item: FeedItem) -> some View {
         HStack(spacing: 8) {
-            Text(StatFormat.clock(item.t)).font(.seg(12)).foregroundStyle(.secondary).frame(width: 38, alignment: .leading)
+            Text(StatFormat.clock(item.t)).font(SD.score(12).monospacedDigit()).foregroundStyle(.secondary).frame(width: 38, alignment: .leading)
             Rectangle().fill(item.color).frame(width: 3, height: 24)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                if !item.line.isEmpty { Text(item.line).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                Text(item.title).font(SD.body(15).weight(.semibold)).lineLimit(1)
+                if !item.line.isEmpty { Text(item.line).font(SD.body(13)).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }
         .padding(.vertical, 3)
         .padding(.horizontal, 4)
-        .background(item.t <= t && t - item.t < 2.5 ? Theme.accent.opacity(0.1) : Color.clear, in: .rect(cornerRadius: 3))
+        .background(item.t <= t && t - item.t < 2.5 ? Theme.accent.opacity(0.1) : Color.clear, in: .rect(cornerRadius: 4))
         .opacity(item.t > t ? 0.6 : 1)
         .contentShape(Rectangle())
     }

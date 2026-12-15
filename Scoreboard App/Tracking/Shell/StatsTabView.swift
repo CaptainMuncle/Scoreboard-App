@@ -17,10 +17,11 @@ struct StatsTab: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
-                GameBar {
-                    Button("Replay") { tab = .replay }.buttonStyle(ChipButtonStyle())
+                SDHeader("Games", kicker: "games.stats · \(page.rawValue.lowercased())", onInk: true) {
+                    SDIconButton("Show replay", systemImage: "play.rectangle", onInk: true) { tab = .replay }
                 }
-                .padding(.horizontal)
+                GameBar { EmptyView() }
+                    .padding(.horizontal)
                 if let r = focus.report {
                     ScoreHeader(report: r).padding(.horizontal)
                     Picker("Page", selection: $pageRaw) {
@@ -68,9 +69,8 @@ struct ScoreHeader: View {
             HStack(alignment: .center) {
                 side(report.teamName(0), a.int("pts"), Theme.home)
                 VStack(spacing: 6) {
-                    Text(StatFormat.clock(report.meta.durationS)).font(.seg(28)).foregroundStyle(Theme.accent)
-                        .shadow(color: Theme.accent.opacity(0.45), radius: 6)
-                    Text("FINAL · FILM").font(.cond(11)).tracking(2).foregroundStyle(.secondary)
+                    Text(StatFormat.clock(report.meta.durationS)).font(SD.score(28).monospacedDigit()).foregroundStyle(Theme.accent)
+                    Text("FINAL · FILM").font(SD.mono(11, weight: .semibold)).tracking(2).foregroundStyle(.secondary)
                 }
                 side(report.teamName(1), b.int("pts"), Theme.away)
             }
@@ -87,13 +87,13 @@ struct ScoreHeader: View {
         }
         .cameraFrame()
         Text("Score kept by the camera from \(made) made shot\(made == 1 ? "" : "s").")
-            .font(.caption2).foregroundStyle(.secondary)
+            .font(SD.body(11)).foregroundStyle(.secondary)
         }
     }
 
     private func side(_ name: String, _ pts: Int, _ color: Color) -> some View {
         VStack(spacing: 4) {
-            Text(name.uppercased()).font(.cond(14)).tracking(2).foregroundStyle(color).lineLimit(1)
+            Text(name.uppercased()).font(SD.stat(14)).tracking(2).foregroundStyle(color).lineLimit(1)
             SegmentText(text: Theme.digits(pts, width: pts > 99 ? 3 : 2), color: color, size: 54)
         }
         .frame(maxWidth: .infinity)
@@ -106,10 +106,10 @@ struct ScoreHeader: View {
                 Text("·").foregroundStyle(.tertiary)
                 Text(b).foregroundStyle(Theme.away)
             }
-            .font(.seg(17))
+            .font(SD.score(17).monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            Text(label).font(.cond(10)).tracking(1.4).foregroundStyle(.secondary)
+            Text(label).font(SD.mono(11, weight: .semibold)).tracking(1.4).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -133,7 +133,7 @@ struct CoachPage: View {
                     flagsByPlayer(lens)
                     defense(lens)
                     Text("Flags follow the rules on the Team tab. Grades use the level set there too.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(SD.body(13)).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
@@ -149,13 +149,13 @@ struct CoachPage: View {
             ForEach(l.rules.filter { $0.count > 0 }) { r in
                 HStack {
                     Circle().fill(r.good ? Theme.go : Theme.stop).frame(width: 8, height: 8)
-                    Text(r.name).font(.subheadline)
+                    Text(r.name).font(SD.body(15))
                     Spacer()
-                    Text("\(r.count)").font(.seg(16))
+                    Text("\(r.count)").font(SD.score(16).monospacedDigit())
                 }
                 .padding(.vertical, 3)
             }
-            if l.rules.allSatisfy({ $0.count == 0 }) { Text("No flags in this game.").font(.caption).foregroundStyle(.secondary) }
+            if l.rules.allSatisfy({ $0.count == 0 }) { Text("No flags in this game.").font(SD.body(13)).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairPanel()
@@ -168,7 +168,7 @@ struct CoachPage: View {
                 let m = l.teamMix[team] ?? [:]
                 let total = max(1, m.values.reduce(0, +))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(report.teamName(team).uppercased()).font(.cond(13)).tracking(1).foregroundStyle(teamColor(team))
+                    Text(report.teamName(team).uppercased()).font(SD.mono(13, weight: .semibold)).tracking(1).foregroundStyle(teamColor(team))
                     GeometryReader { geo in
                         HStack(spacing: 1) {
                             ForEach(ActionCategory.all) { c in
@@ -180,11 +180,11 @@ struct CoachPage: View {
                         }
                     }
                     .frame(height: 12)
-                    .clipShape(.rect(cornerRadius: 2))
+                    .clipShape(.rect(cornerRadius: 4))
                     FlowRow(spacing: 10) {
                         ForEach(ActionCategory.all) { c in
                             if let n = m[c.id], n > 0 {
-                                Text("\(c.name) \(n)").font(.caption2).foregroundStyle(c.color)
+                                Text("\(c.name) \(n)").font(SD.body(11)).foregroundStyle(c.color)
                             }
                         }
                     }
@@ -203,14 +203,14 @@ struct CoachPage: View {
             Eyebrow("Flags by player")
             ForEach(rows) { r in
                 HStack {
-                    Text(report.label(r.key)).font(.subheadline).foregroundStyle(teamColor(report.player(r.key)?.team))
+                    Text(report.label(r.key)).font(SD.body(15)).foregroundStyle(teamColor(report.player(r.key)?.team))
                     Spacer()
-                    Text("✓ \(r.good)").font(.caption.monospacedDigit()).foregroundStyle(Theme.go)
-                    Text("✕ \(r.bad)").font(.caption.monospacedDigit()).foregroundStyle(Theme.stop).frame(width: 44, alignment: .trailing)
+                    Text("✓ \(r.good)").font(SD.body(13).monospacedDigit()).foregroundStyle(Theme.go)
+                    Text("✕ \(r.bad)").font(SD.body(13).monospacedDigit()).foregroundStyle(Theme.stop).frame(width: 44, alignment: .trailing)
                 }
                 .padding(.vertical, 2)
             }
-            if rows.isEmpty { Text("No player flags.").font(.caption).foregroundStyle(.secondary) }
+            if rows.isEmpty { Text("No player flags.").font(SD.body(13)).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairPanel()
@@ -227,7 +227,7 @@ struct CoachPage: View {
             ForEach(keys, id: \.self) { k in
                 let d = l.defense[k]!
                 HStack(spacing: 8) {
-                    Text(report.label(k)).font(.caption).lineLimit(1).frame(width: 96, alignment: .leading)
+                    Text(report.label(k)).font(SD.body(13)).lineLimit(1).frame(width: 96, alignment: .leading)
                     GeometryReader { geo in
                         let w = geo.size.width
                         HStack(spacing: 0) {
@@ -240,7 +240,7 @@ struct CoachPage: View {
                         }
                     }
                     .frame(height: 10)
-                    .clipShape(.rect(cornerRadius: 2))
+                    .clipShape(.rect(cornerRadius: 4))
                 }
             }
         }
@@ -249,6 +249,6 @@ struct CoachPage: View {
     }
 
     private func legend(_ c: Color, _ s: String) -> some View {
-        HStack(spacing: 3) { RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 8, height: 8); Text(s).font(.caption2).foregroundStyle(.secondary) }
+        HStack(spacing: 3) { Circle().fill(c).frame(width: 8, height: 8); Text(s).font(SD.body(11)).foregroundStyle(.secondary) }
     }
 }

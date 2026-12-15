@@ -9,25 +9,25 @@ struct ScreenRecordTile: View {
         VStack(alignment: .leading, spacing: 8) {
             if recorder.isRecording { recording } else { idle }
             if let problem = recorder.problem {
-                Text(problem).font(.caption).foregroundStyle(Theme.amber)
+                Text(problem).font(SD.body(13)).foregroundStyle(Theme.amber)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: .rect(cornerRadius: 16))
+        .background(SD.inkRaised, in: .rect(cornerRadius: SD.corner))
     }
 
     private var idle: some View {
         Button { recorder.start() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "record.circle")
-                    .font(.title2)
-                    .foregroundStyle(Theme.stop)
+                Image(systemName: "rectangle.on.rectangle")
+                    .font(SD.title(24))
+                    .foregroundStyle(SD.ballOnInk)
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Record screen").font(.headline)
+                    Text("Record another app").font(SD.stat(17))
                     Text("Play a game in Hudl, YouTube or any app. SCOPED tracks it.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(SD.body(13)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -40,20 +40,19 @@ struct ScreenRecordTile: View {
 
     private var recording: some View {
         HStack(spacing: 12) {
-            Circle().fill(Theme.stop).frame(width: 10, height: 10)
+            Circle().fill(Theme.rec).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 2) {
                 if let start = recorder.startedAt {
-                    Text("Recording screen · \(Text(start, style: .timer))").font(.headline.monospacedDigit())
+                    Text("Recording screen · \(Text(start, style: .timer))").font(SD.body(17, weight: .semibold).monospacedDigit())
                 }
                 Text(recorder.clipsSent == 0 ? "Open the app with the game and press play."
                      : "\(recorder.clipsSent) clips sent to SCOPED Cloud")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(SD.body(13)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             Button("Stop", role: .destructive) { recorder.stop() }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.stop)
-                .frame(minHeight: 44)
+                .buttonStyle(SDButtonStyle(.end, onInk: true))
+                .fixedSize()
         }
     }
 }

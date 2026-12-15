@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// SCOPED Vision's five tabs from the design guide: Home, Games, Record, Teams, You.
-/// Black everywhere, orange ball for live and shots.
+/// Design guide v6: black (ink) everywhere, ball orange as the app accent and for live and shots.
+/// Each tab: SCOPED header, content, one main button above the tabs.
 enum VisionTab: Hashable {
     case home, games, record, teams, you
 }
@@ -31,7 +32,8 @@ struct VisionRootView: View {
                 VisionYouView()
             }
         }
-        .tint(Theme.accent)
+        .tint(SD.accent)
+        .font(SD.body())
         .onChange(of: filmTab) { _, new in
             // Old links into tabs that no longer exist here land on the closest new tab.
             switch new {
@@ -42,63 +44,50 @@ struct VisionRootView: View {
             case .replay, .stats: break
             }
         }
-        .onAppear {
-            ScopedFonts.register()
-            SD.registerFonts()
-        }
+        .onAppear { SD.registerFonts() }
     }
 }
 
-/// Record tab: one big orange button that opens the live camera.
+/// Record tab: one live (ball orange) main button that opens the camera.
 /// It shows right away (no black loading screen); the camera warms up after the tap.
+/// Recording another app (screen recording) is the tile under the explainer.
 struct RecordLaunchView: View {
     @State private var recording = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                SDCodeLabel("Record")
-                Spacer()
+        VStack(alignment: .leading, spacing: 16) {
+            SDHeader("Record", kicker: "vision.record · live", onInk: true) {
                 SDLiveTag(text: "LIVE")
             }
-            Text("Record live")
-                .font(SD.condensed(38))
-                .foregroundStyle(.white)
-            Text("Point the phone at the court. SCOPED tracks the hoop, makes and misses while you film, and the game shows up under Games when you stop.")
-                .font(SD.body(16))
-                .foregroundStyle(SD.mutedOnInk)
-            Spacer()
-            Button {
-                recording = true
-            } label: {
-                Label("Record the court", systemImage: "record.circle.fill")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Point the phone at the court. SCOPED tracks the hoop, makes and misses while you film, and the game shows up under Games when you stop.")
+                    .font(SD.body(15))
+                    .foregroundStyle(SD.mutedOnInk)
+                // Record Hudl, YouTube or any app; shows the timer and a Stop button while it runs.
+                ScreenRecordTile()
+                Text("moving-camera tracking is in beta (own project)")
+                    .font(SD.mono(11))
+                    .foregroundStyle(SD.mutedOnInk)
             }
-            .buttonStyle(SDButtonStyle(primary: true))
-            Button {
-                ScreenRecorder.shared.start()
-            } label: {
-                Label("Record a game in another app", systemImage: "rectangle.on.rectangle")
-            }
-            .buttonStyle(SDButtonStyle(primary: false))
-            Text("Plays the game in Hudl, YouTube or any app and sends it to SCOPED Cloud for stats.")
-                .font(SD.body(13))
-                .foregroundStyle(SD.mutedOnInk)
-            Text("Moving-camera tracking is in beta and lives in its own project for now.")
-                .font(SD.mono(11))
-                .foregroundStyle(SD.mutedOnInk)
+            .padding(.horizontal, SD.margin)
+            Spacer(minLength: 0)
         }
-        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SD.ink)
+        .sdMainButton(onInk: true) {
+            SDMainButton("Record the court", systemImage: "record.circle.fill", onInk: true, live: true) {
+                recording = true
+            }
+        }
         .fullScreenCover(isPresented: $recording) {
             TrackingScreen()
                 .overlay(alignment: .topLeading) {
                     Button("Close", systemImage: "xmark") { recording = false }
                         .labelStyle(.iconOnly)
-                        .font(.title3.bold())
+                        .font(SD.body(17, weight: .semibold))
                         .frame(width: SD.minTouch, height: SD.minTouch)
                         .background(SD.inkRaised.opacity(0.8), in: Circle())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(SD.paper)
                         .padding()
                 }
         }
@@ -106,8 +95,10 @@ struct RecordLaunchView: View {
 }
 
 /// You tab: the SCOPED Cloud account, grade level, rules and flags, and the legal pages.
+/// Main button: Rules and flags (the setting coaches change most after the account).
 struct VisionYouView: View {
     @AppStorage("lensLevel") private var level = "hs"
+    @State private var showingRules = false
 
     var body: some View {
         NavigationStack {
@@ -136,7 +127,16 @@ struct VisionYouView: View {
             }
             .scrollContentBackground(.hidden)
             .background(SD.ink)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("You", kicker: "vision.account · level \(level)", onInk: true)
+                    .background(SD.ink)
+            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("You")
+            .navigationDestination(isPresented: $showingRules) { RulesView() }
+            .sdMainButton(onInk: true) {
+                SDMainButton("Edit rules and flags", systemImage: "flag", onInk: true) { showingRules = true }
+            }
             .onChange(of: level) { _, _ in Task { await GameFocus.shared.refreshLens() } }
         }
     }
