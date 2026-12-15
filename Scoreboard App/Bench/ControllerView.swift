@@ -33,10 +33,9 @@ struct GameControlView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ScoreboardView(state: state) { store.send($0) }
-                .aspectRatio(1.5, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: 18))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.12)))
+            // Pull the ring above the board down (or tap it) for the box score.
+            ScoreboardWithBoxScore(state: state, onCommand: { store.send($0) },
+                                   cornerRadius: 18, boardAspect: 1.5, outlined: true)
                 // The board gets its full width first; the cards below share what's left.
                 .layoutPriority(1)
 

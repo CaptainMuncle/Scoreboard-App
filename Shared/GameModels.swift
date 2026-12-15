@@ -13,6 +13,71 @@ nonisolated struct TeamState: Codable, Equatable, Sendable {
     var score = 0
     var fouls = 0
     var timeoutsLeft = 2
+    /// Points scored in each period (index 0 is the first period, overtime follows).
+    /// Optional so older saved games still load; nil means nothing recorded yet.
+    var periodPoints: [Int]?
+    /// How many 1, 2 and 3 point baskets were added (index 0, 1, 2). Optional for old saves.
+    var madeByValue: [Int]?
+
+    /// Points in one period (1-based), 0 when none were recorded.
+    func points(inPeriod period: Int) -> Int {
+        guard let periodPoints, period >= 1, period <= periodPoints.count else { return 0 }
+        return periodPoints[period - 1]
+    }
+
+    /// Made baskets worth 1, 2 or 3 points.
+    func made(worth value: Int) -> Int {
+        guard let madeByValue, (1...3).contains(value), value <= madeByValue.count else { return 0 }
+        return madeByValue[value - 1]
+    }
+
+    /// Records a score change against the period it happened in. A negative amount is a
+    /// correction: it comes off this period (never below 0) and, when it is exactly -1,
+    /// off the free throws too, so the box score still adds up after a mis-tap.
+    mutating func record(_ amount: Int, period: Int) {
+        var periods = periodPoints ?? []
+        while periods.count < period { periods.append(0) }
+        periods[period - 1] = max(0, periods[period - 1] + amount)
+        periodPoints = periods
+
+        var made = madeByValue ?? [0, 0, 0]
+        if (1...3).contains(amount) {
+            made[amount - 1] += 1
+        } else if amount == -1, made[0] > 0 {
+            made[0] -= 1
+        }
+        madeByValue = made
+    }
+}
+
+/// How the game has gone so far, for the broadcast-style box score.
+nonisolated struct GameFlow: Codable, Equatable, Sendable {
+    var leadChanges = 0
+    var ties = 0
+    /// Largest lead each team has held.
+    var biggestLeadHome = 0
+    var biggestLeadGuest = 0
+    /// The current run: points in a row by one team with no answer from the other.
+    var runSide: TeamSide?
+    var runPoints = 0
+
+    func biggestLead(_ side: TeamSide) -> Int { side == .home ? biggestLeadHome : biggestLeadGuest }
+
+    /// Updates the flow after `side` scores `amount` and the score becomes `home`–`guest`.
+    mutating func scored(_ side: TeamSide, _ amount: Int, before: (home: Int, guest: Int), after: (home: Int, guest: Int)) {
+        guard amount > 0 else { return }
+        let beforeLeader = leader(before)
+        let afterLeader = leader(after)
+        if let beforeLeader, let afterLeader, beforeLeader != afterLeader { leadChanges += 1 }
+        if afterLeader == nil, beforeLeader != nil { ties += 1 }
+        biggestLeadHome = max(biggestLeadHome, after.home - after.guest)
+        biggestLeadGuest = max(biggestLeadGuest, after.guest - after.home)
+        if runSide == side { runPoints += amount } else { runSide = side; runPoints = amount }
+    }
+
+    private func leader(_ score: (home: Int, guest: Int)) -> TeamSide? {
+        score.home == score.guest ? nil : (score.home > score.guest ? .home : .guest)
+    }
 }
 
 // MARK: - Clock
@@ -141,6 +206,8 @@ nonisolated enum ScoreCommand: Codable, Equatable, Sendable {
     case message(String)
     case loadDrill(name: String, seconds: TimeInterval)
     case resetGame
+    /// Shows or hides the box score on the big display.
+    case showBoxScore(Bool)
     case undo
 
     /// Commands that can be undone. Clock start/stop is excluded so an undo never
@@ -178,6 +245,10 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
     var hornCount = 0
     var scoreFlash: ScoreFlash?
     var settings = GameSettings()
+    /// Lead changes, biggest leads and the current run. Optional for older saves.
+    var flow: GameFlow?
+    /// Whether the coach put the box score up on the big display.
+    var boxScoreOnDisplay: Bool?
 
     subscript(side: TeamSide) -> TeamState {
         get { side == .home ? home : guest }
@@ -200,8 +271,19 @@ nonisolated struct GameState: Codable, Equatable, Sendable {
     mutating func apply(_ command: ScoreCommand, at now: Date = .now) {
         switch command {
         case .points(let side, let amount):
+            let before = (home: home.score, guest: guest.score)
             self[side].score = max(0, self[side].score + amount)
+            let change = self[side].score - (side == .home ? before.home : before.guest)
+            if mode == .game, change != 0 {
+                self[side].record(change, period: period)
+                var newFlow = flow ?? GameFlow()
+                newFlow.scored(side, change, before: before, after: (home.score, guest.score))
+                flow = newFlow
+            }
             if amount > 0 { flash(side, amount) }
+
+        case .showBoxScore(let show):
+            boxScoreOnDisplay = show
 
         case .foul(let side, let amount):
             self[side].fouls = max(0, self[side].fouls + amount)

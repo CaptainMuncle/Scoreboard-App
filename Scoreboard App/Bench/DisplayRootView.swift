@@ -34,7 +34,8 @@ struct DisplayRootView: View {
             if let model {
                 if let state = model.state {
                     // Edge to edge: the clock and scores get every pixel.
-                    ScoreboardView(state: state)
+                    // Shows the box score when the coach puts it up from the phone.
+                    ScoreboardWithBoxScore(state: state)
                         .ignoresSafeArea()
                 } else {
                     waiting(model)

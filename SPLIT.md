@@ -44,6 +44,10 @@ The Unity demo (`scoped-demo` repo) is left as it is. Deleting it is your call.
 - **Elements on drills.** Press and hold a drill in the practice plan or the library to mark it Fire, Water,
   Earth or Air. The plan header and Home show minutes by element. Older saved drills open with no element.
 - **Library** is searchable, filters by element, and a tap loads that drill on the practice clock.
+- **Box score.** Pull the ring above the scoreboard down (or tap it) for a box score in scoreboard
+  digits: points by quarter, free throws, 2s and 3s made, the side stat, timeouts left, lead changes,
+  ties, biggest leads and the current run. "Show on big screen" puts it on the iPad display too. It
+  counts from now on: older saved games open with empty quarters.
 - **SCOPED Vision Record** has a second button to record a game playing in another app (Hudl, YouTube).
 
 ## Still shared, on purpose for now
