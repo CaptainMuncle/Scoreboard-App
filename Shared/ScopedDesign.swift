@@ -1,17 +1,25 @@
 import SwiftUI
 import CoreText
 
-/// The shared SCOPED design guide (version 4, "One look across every app"), as code.
+/// The shared SCOPED design guide (version 6, Dec 15), as code.
 /// Every app (SCOPED Vision, Bench Tools, the watch) reads its colors, fonts and sizes from here,
 /// so the apps look like one family while doing different jobs.
 ///
-/// Black is for live play, games and film. White (paper) is for planning and lists.
-/// Shots are orange. No pixel art.
+/// Version 6 in short:
+/// - 60/30/10 color: the ground (ink or paper) is 60, the opposite color (headers, the selected tab,
+///   the one main button) is 30, the four element colors are the 10. Ball orange only for live,
+///   recording and makes.
+/// - One type family: Inter (800 titles, scores and clocks, 700 stats, 500 text). JetBrains Mono only
+///   for tiny labels. The system font (SF) stands in until Inter is bundled.
+/// - Corners 4, 8 or 14. Buttons 44 tall, the main button 52, score pads 56 to 64.
+/// - Flat fills: no waves, flags, grain, textures, pixel badges or hard shadows.
 enum SD {
     // MARK: Ink (black screens)
     static let ink = rgb(0x121110)
     static let inkRaised = rgb(0x1D1B19)
-    static let inkLine = rgb(0x2E2B27)
+    /// A step above `inkRaised`: pads and raised buttons on ink.
+    static let inkRaised2 = rgb(0x26231F)
+    static let inkLine = rgb(0x34302B)
     static let mutedOnInk = rgb(0x9C978E)
 
     // MARK: Paper (white screens)
@@ -26,13 +34,19 @@ enum SD {
     static let courtPaint = rgb(0xDCC08F)
     static let lightBrown = rgb(0xC9A06C)
     static let courtLine = rgb(0xA97E52)
-    /// v4: a brighter ball orange with dark brown seams. Never used as text on paper (use `seam`).
-    static let ball = rgb(0xE8731F)
+    /// v6.1 ball orange. Only for live, recording and makes. Never text on paper (use `leather`).
+    static let ball = rgb(0xFF6A00)
+    /// Ball orange as text or a thin mark on ink.
+    static let ballOnInk = rgb(0xFF8A2B)
     static let leather = rgb(0x6E4A2E)
     static let seam = rgb(0x3B2416)
 
     /// Shots, LIVE and REC are orange (the ball).
     static let shot = ball
+
+    /// End and delete: a red outline, never a red fill.
+    static let endOnInk = Playstyle.fire.textOnInk
+    static let endOnPaper = Playstyle.fire.textOnPaper
 
     // MARK: The four elements (playstyles)
     /// Fire: drives, dribbles, quick reads. Water: passes, away screens, triggers.
@@ -41,13 +55,13 @@ enum SD {
         case fire, water, earth, air
         var id: String { rawValue }
 
-        /// Line icon for chips and rows.
+        /// Line icon for chips and rows: a flame, a drop, a tree (v5) and a sun with a breeze (v5).
         var icon: String {
             switch self {
             case .fire: "flame.fill"
             case .water: "drop.fill"
-            case .earth: "mountain.2.fill"
-            case .air: "wind"
+            case .earth: "tree.fill"
+            case .air: "sun.haze.fill"
             }
         }
         /// What the element marks, in a few words.
@@ -60,31 +74,31 @@ enum SD {
             }
         }
 
-        /// Fill for player discs, tags and bars.
+        /// Fill for player discs, chips and bars (v6.1).
         var color: Color {
             switch self {
-            case .fire: SD.rgb(0xE4523F)
-            case .water: SD.rgb(0x4E86E8)
-            case .earth: SD.rgb(0x3AAE6E)
-            case .air: SD.rgb(0xEFC03A)
+            case .fire: SD.rgb(0xF23B2C)
+            case .water: SD.rgb(0x2F7BFF)
+            case .earth: SD.rgb(0x14B862)
+            case .air: SD.rgb(0xFFC414)
             }
         }
         /// Readable text color on black.
         var textOnInk: Color {
             switch self {
-            case .fire: SD.rgb(0xFF7A68)
-            case .water: SD.rgb(0x86AEFF)
-            case .earth: SD.rgb(0x5FD495)
-            case .air: SD.rgb(0xF4CD55)
+            case .fire: SD.rgb(0xFF6A5C)
+            case .water: SD.rgb(0x78A7FF)
+            case .earth: SD.rgb(0x3EE08B)
+            case .air: SD.rgb(0xFFD23F)
             }
         }
         /// Readable text color on white.
         var textOnPaper: Color {
             switch self {
-            case .fire: SD.rgb(0xB5321F)
-            case .water: SD.rgb(0x2459C2)
-            case .earth: SD.rgb(0x1D7A47)
-            case .air: SD.rgb(0x8A6400)
+            case .fire: SD.rgb(0xC4261A)
+            case .water: SD.rgb(0x1452D6)
+            case .earth: SD.rgb(0x0C7A3F)
+            case .air: SD.rgb(0x8A6000)
             }
         }
         var name: String {
@@ -97,63 +111,106 @@ enum SD {
         }
     }
 
-    // MARK: Sizes
-    static let corner: CGFloat = 14
-    static let buttonHeight: CGFloat = 52
-    static let minTouch: CGFloat = 44
-    static let grain = 0.09
+    // MARK: The app accent (the 10%)
 
-    // MARK: Fonts (version 4)
-    // Great Vibes (script): one or two words per paper screen, like "Tonight". Never numbers or on black.
-    // Barlow Condensed: scores, clocks, stat tables, headers on black.
-    // Inter: buttons, lists, body text. JetBrains Mono: small labels like "// 2ND QTR".
-    // Drop GreatVibes-Regular.ttf, BarlowCondensed-Bold.ttf, Inter-Regular.ttf and
-    // JetBrainsMono-Regular.ttf into Shared/Fonts and they switch on by themselves.
-    // Until then iOS's own fonts stand in (Snell Roundhand for the script, the condensed system font).
-    private static let scriptName = "GreatVibes-Regular"
-    private static let condensedName = "BarlowCondensed-Bold"
-    private static let bodyName = "Inter-Regular"
-    private static let monoName = "JetBrainsMono-Regular"
+    /// Each app owns one element color: Bench Tools (scoreboard, and its watch app) is fire.
+    /// SCOPED Vision has no element and uses ball orange.
+    static var appElement: Playstyle? {
+        #if os(watchOS)
+        return .fire
+        #else
+        return AppFlavor.isBench ? .fire : nil
+        #endif
+    }
+    /// Accent fill: the active tab, the current step, switches that are on, the main button's icon.
+    static var accent: Color { appElement?.color ?? ball }
+    /// The accent as text or a thin line on ink.
+    static var accentOnInk: Color { appElement?.textOnInk ?? ballOnInk }
+    /// The accent as text or a thin line on paper (dark brown for Vision: orange is never text on paper).
+    static var accentOnPaper: Color { appElement?.textOnPaper ?? leather }
+    static func accentText(onInk: Bool) -> Color { onInk ? accentOnInk : accentOnPaper }
+
+    // MARK: Sizes
+    /// Corners come in three sizes only. Circles and pills are left alone.
+    static let cornerSmall: CGFloat = 4
+    static let cornerMedium: CGFloat = 8
+    static let corner: CGFloat = 14
+    /// The one main button per screen.
+    static let buttonHeight: CGFloat = 52
+    /// Every other button.
+    static let controlHeight: CGFloat = 44
+    /// Score pads on the scoreboard keep their bigger sizes.
+    static let scorePad: CGFloat = 56
+    static let minTouch: CGFloat = 44
+    /// Side padding of every screen.
+    static let margin: CGFloat = 20
+
+    // MARK: Fonts (version 6)
+    // Inter for everything: 800 titles, scores and clocks; 700 stats; 500 text; 600 buttons.
+    // JetBrains Mono only for tiny labels ("// 2nd qtr").
+    // To switch them on, add the Inter and JetBrains Mono .ttf (or .otf) files to the app targets'
+    // resources (for example in Shared/Fonts). Until then the system font (SF) stands in.
+
+    /// The type scale. Nothing under 11; big score numbers may go past 56.
+    static let typeScale: [CGFloat] = [11, 13, 15, 17, 20, 24, 28, 34, 40, 48, 56]
+
+    /// Snaps a size to the type scale: small sizes round up (never under 11), larger ones round down.
+    static func snap(_ size: CGFloat) -> CGFloat {
+        if size > 56 { return size }
+        if size <= 17 { return typeScale.first(where: { $0 >= size }) ?? 11 }
+        return typeScale.last(where: { $0 <= size }) ?? 17
+    }
+
+    private static let interFamily = "Inter"
+    private static let monoFamily = "JetBrains Mono"
     private static var registered = false
-    private static var available: Set<String> = []
+    private static var hasInter = false
+    private static var hasMono = false
 
     static func registerFonts() {
         guard !registered else { return }
         registered = true
         #if os(iOS)
-        for name in [scriptName, condensedName, bodyName, monoName] {
-            let url = Bundle.main.url(forResource: name, withExtension: "ttf")
-                ?? Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
-            if let url, CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) || fontExists(name) {
-                available.insert(name)
+        var urls: [URL] = []
+        for ext in ["ttf", "otf"] {
+            urls += Bundle.main.urls(forResourcesWithExtension: ext, subdirectory: nil) ?? []
+            urls += Bundle.main.urls(forResourcesWithExtension: ext, subdirectory: "Fonts") ?? []
+        }
+        for url in urls {
+            let name = url.deletingPathExtension().lastPathComponent
+            if name.hasPrefix("Inter") || name.hasPrefix("JetBrainsMono") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
         }
         #endif
+        hasInter = familyExists(interFamily)
+        hasMono = familyExists(monoFamily)
     }
 
-    private static func fontExists(_ name: String) -> Bool {
-        (CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 12, nil)) as String) == name
+    private static func familyExists(_ family: String) -> Bool {
+        let font = CTFontCreateWithName(family as CFString, 12, nil)
+        return (CTFontCopyFamilyName(font) as String) == family
     }
 
-    /// Script title for calm paper screens: one or two words.
-    static func script(_ size: CGFloat) -> Font {
+    private static func inter(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         registerFonts()
-        return available.contains(scriptName) ? .custom(scriptName, size: size) : .custom("SnellRoundhand-Bold", size: size)
+        return hasInter ? Font.custom(interFamily, fixedSize: size).weight(weight) : Font.system(size: size, weight: weight)
     }
-    /// Scores, clocks, stat tables and headers on black.
-    static func condensed(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
+
+    /// Titles: Inter 800, 28 on every header.
+    static func title(_ size: CGFloat = 28) -> Font { inter(snap(size), .heavy) }
+    /// Scores and clocks: Inter 800. Not snapped, so big score numbers can fill the space.
+    /// Add `.monospacedDigit()` so the digits don't jump.
+    static func score(_ size: CGFloat) -> Font { inter(max(11, size), .heavy) }
+    /// Stat numbers and stat rows: Inter 700.
+    static func stat(_ size: CGFloat = 17) -> Font { inter(snap(size), .bold) }
+    /// Text, lists and buttons: Inter 500 (buttons use `.semibold`).
+    static func body(_ size: CGFloat = 15, weight: Font.Weight = .medium) -> Font { inter(snap(size), weight) }
+    /// Tiny code-style labels only ("// 2nd qtr").
+    static func mono(_ size: CGFloat = 11, weight: Font.Weight = .regular) -> Font {
         registerFonts()
-        return available.contains(condensedName) ? .custom(condensedName, size: size) : .system(size: size, weight: weight).width(.condensed)
-    }
-    /// Buttons, lists and body text.
-    static func body(_ size: CGFloat = 16, weight: Font.Weight = .regular) -> Font {
-        registerFonts()
-        return available.contains(bodyName) ? .custom(bodyName, size: size) : .system(size: size, weight: weight)
-    }
-    /// Small code-style labels ("// 2ND QTR").
-    static func mono(_ size: CGFloat) -> Font {
-        registerFonts()
-        return available.contains(monoName) ? .custom(monoName, size: size) : .system(size: size, weight: .medium, design: .monospaced)
+        let s = snap(size)
+        return hasMono ? Font.custom(monoFamily, fixedSize: s).weight(weight) : Font.system(size: s, weight: weight, design: .monospaced)
     }
 
     static func rgb(_ value: UInt32) -> Color {
@@ -163,32 +220,37 @@ enum SD {
 
 // MARK: - Shared parts
 
-/// "// LABEL" in mono, the guide's small code-style label.
+/// "// label" in mono, the guide's small code-style label.
 struct SDCodeLabel: View {
     let text: String
     var onInk = true
     init(_ text: String, onInk: Bool = true) { self.text = text; self.onInk = onInk }
 
     var body: some View {
-        Text("// " + text.uppercased())
-            .font(SD.mono(12))
-            .tracking(1)
+        Text("// " + text.lowercased())
+            .font(SD.mono(11))
             .foregroundStyle(onInk ? SD.mutedOnInk : SD.mutedOnPaper)
     }
 }
 
-/// LIVE / REC tag: an orange ball dot and the word.
+/// LIVE / REC tag: ball orange with ink text and a pulsing dot.
 struct SDLiveTag: View {
     var text = "LIVE"
+    @State private var dim = false
+
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(SD.ball).frame(width: 9, height: 9)
-                .overlay(Circle().stroke(SD.seam, lineWidth: 1))
-            Text(text).font(SD.condensed(12)).tracking(1.2)
+            Circle().fill(SD.ink).frame(width: 7, height: 7)
+                .opacity(dim ? 0.25 : 1)
+                .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true), value: dim)
+            Text(text).font(SD.score(12)).tracking(0.5)
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(SD.inkRaised, in: Capsule())
-        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(SD.ball, in: RoundedRectangle(cornerRadius: SD.cornerMedium))
+        .foregroundStyle(SD.ink)
+        .onAppear { dim = true }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -205,7 +267,7 @@ struct SDPlayerDisc: View {
             if style == nil {
                 Image(systemName: "xmark").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(SD.paper)
             } else if !label.isEmpty {
-                Text(label).font(SD.condensed(size * 0.42)).foregroundStyle(SD.ink)
+                Text(label).font(SD.score(size * 0.42)).foregroundStyle(SD.ink)
             }
         }
         .frame(width: size, height: size)
@@ -213,26 +275,7 @@ struct SDPlayerDisc: View {
     }
 }
 
-/// The guide's 52-point button. Primary is the orange ball; secondary sits on the surface.
-struct SDButtonStyle: ButtonStyle {
-    var primary = true
-    var onInk = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(SD.condensed(17))
-            .frame(maxWidth: .infinity, minHeight: SD.buttonHeight)
-            .foregroundStyle(primary ? Color.white : (onInk ? Color.white : SD.ink))
-            .background(
-                primary ? SD.ball : (onInk ? SD.inkRaised : SD.paperSunk),
-                in: RoundedRectangle(cornerRadius: SD.corner)
-            )
-            .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(onInk ? SD.inkLine : SD.paperLine, lineWidth: primary ? 0 : 1))
-            .opacity(configuration.isPressed ? 0.8 : 1)
-    }
-}
-
-/// A card on paper (planning screens) or on ink (live screens).
+/// A card on paper (planning screens) or on ink (live screens). Flat, no shadow.
 struct SDCard<Content: View>: View {
     var onInk = false
     @ViewBuilder var content: Content
@@ -242,11 +285,11 @@ struct SDCard<Content: View>: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(onInk ? SD.inkRaised : SD.card, in: RoundedRectangle(cornerRadius: SD.corner))
-            .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(onInk ? SD.inkLine : SD.paperLine))
+            .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(onInk ? Color.clear : SD.paperLine, lineWidth: 1.5))
     }
 }
 
-/// Element chip (v4, replaces the old pennant tags): a pill with the element's icon and name.
+/// Element chip: a pill in the element's color with its icon and name in ink.
 struct SDElementChip: View {
     let element: SD.Playstyle
     var onInk = false
@@ -254,12 +297,12 @@ struct SDElementChip: View {
 
     var body: some View {
         Label(element.name, systemImage: element.icon)
-            .font(SD.body(13, weight: .semibold))
-            .padding(.horizontal, 10)
-            .frame(minHeight: 30)
-            .foregroundStyle(selected ? (onInk ? element.textOnInk : element.textOnPaper) : (onInk ? SD.mutedOnInk : SD.mutedOnPaper))
-            .background(element.color.opacity(selected ? 0.18 : 0.06), in: Capsule())
-            .overlay(Capsule().stroke(element.color.opacity(selected ? 0.7 : 0.25), lineWidth: 1))
+            .font(SD.body(13, weight: .bold))
+            .padding(.leading, 8).padding(.trailing, 10)
+            .frame(minHeight: 28)
+            .foregroundStyle(selected ? SD.ink : (onInk ? SD.mutedOnInk : SD.mutedOnPaper))
+            .background(selected ? element.color : Color.clear, in: Capsule())
+            .overlay(Capsule().stroke(selected ? Color.clear : (onInk ? SD.inkLine : SD.paperLine), lineWidth: 1.5))
     }
 }
 
@@ -276,7 +319,7 @@ struct SDElementBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     ForEach(SD.Playstyle.allCases) { element in
                         let value = amounts[element] ?? 0
                         if value > 0 {
