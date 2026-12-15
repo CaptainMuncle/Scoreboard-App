@@ -15,7 +15,7 @@ import SwiftUI
                     .preferredColorScheme(.dark)
             default:
                 BenchRootView()
-                    .tint(SD.ball)
+                    .tint(SD.accent)
             }
         }
     }

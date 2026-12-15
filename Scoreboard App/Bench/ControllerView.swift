@@ -16,9 +16,11 @@ enum AppTab: String, Hashable {
     }
 }
 
-// MARK: - Game tab (home)
+// MARK: - Score tab
 
-/// One screen, no scrolling: a live board you control by tapping, then Stats and Practice.
+/// The scoreboard you control by tapping (design guide v6 layout): the header with Undo and a
+/// More menu, the board with the pull-down box score, score pads, then the practice card.
+/// The one main button above the tabs starts and stops the clock.
 struct GameControlView: View {
     let store: GameStore
     @Binding var tab: AppTab
@@ -31,63 +33,61 @@ struct GameControlView: View {
 
     private var state: GameState { store.state }
 
+    /// The header's mono label doubles as the connection status for the big board and the watch.
+    private var kicker: String {
+        let link = store.board
+        var parts = ["scoreboard"]
+        if link.isConnected {
+            parts.append("board connected")
+        } else if link.problem != nil {
+            parts.append("board problem")
+        } else if link.isConnecting {
+            parts.append("board connecting")
+        }
+        if store.watch.isWatchReachable { parts.append("watch on") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         VStack(spacing: 10) {
-            // Pull the ring above the board down (or tap it) for the box score.
-            ScoreboardWithBoxScore(state: state, onCommand: { store.send($0) },
-                                   cornerRadius: 18, boardAspect: 1.5, outlined: true)
-                // The board gets its full width first; the cards below share what's left.
-                .layoutPriority(1)
-
-            quickButtons
-
-            if let timeout = state.timeout {
-                timeoutBanner(timeout)
+            SDHeader(state.mode == .practice ? "Practice clock" : "Scoreboard", kicker: kicker, onInk: true) {
+                SDIconButton("Undo", systemImage: "arrow.uturn.backward", onInk: true) { store.undo() }
+                    .disabled(!store.canUndo)
+                    .opacity(store.canUndo ? 1 : 0.4)
+                moreMenu
             }
 
-            #if !BENCH_TOOLS
-            // advanced stats from the camera tracker, right under the board (SCOPED Vision only)
-            ScoreboardStatsCard()
-                .fixedSize(horizontal: false, vertical: true)
-            #endif
+            VStack(spacing: 10) {
+                // Pull the ring above the board down (or tap it) for the box score.
+                ScoreboardWithBoxScore(state: state, onCommand: { store.send($0) },
+                                       cornerRadius: SD.corner, boardAspect: 1.5, outlined: true)
+                    // The board gets its full width first; the cards below share what's left.
+                    .layoutPriority(1)
 
-            PracticeSummaryCard(store: store) { tab = .practice }
+                quickButtons
+
+                if let timeout = state.timeout {
+                    timeoutBanner(timeout)
+                }
+
+                #if !BENCH_TOOLS
+                // advanced stats from the camera tracker, right under the board (SCOPED Vision only)
+                ScoreboardStatsCard()
+                    .fixedSize(horizontal: false, vertical: true)
+                #endif
+
+                PracticeSummaryCard(store: store) { tab = .practice }
+            }
+            .padding(.horizontal, SD.margin)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
+        .padding(.bottom, 4)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.background)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                ConnectionIcons(store: store) { showingBoards = true }
-            }
-            ToolbarItem(placement: .principal) {
-                Text("Scoreboard").font(.headline)
-            }
-            #if !BENCH_TOOLS
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Track Game", systemImage: "video.fill") { showingTracker = true }
-            }
-            #endif
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Undo", systemImage: "arrow.uturn.backward") { store.undo() }
-                    .disabled(!store.canUndo)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis") {
-                    #if !BENCH_TOOLS
-                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
-                    Divider()
-                    #endif
-                    Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
-                    Button("Message on Board…", systemImage: "text.bubble") { showingMessages = true }
-                    Button("Sound Horn", systemImage: "megaphone") { store.send(.horn) }
-                    Button("Switch Possession Arrow", systemImage: "arrow.left.arrow.right") { store.send(.togglePossession) }
-                    Button("Scoreboard Connection…", systemImage: "ipad.landscape") { showingBoards = true }
-                    Divider()
-                    Button("New Game", systemImage: "arrow.counterclockwise", role: .destructive) { confirmingNewGame = true }
-                }
+        .toolbar(.hidden, for: .navigationBar)
+        .sdMainButton(onInk: true) {
+            SDMainButton(state.clock.isRunning ? "Stop clock" : "Start clock",
+                         systemImage: state.clock.isRunning ? "pause.fill" : "play.fill", onInk: true) {
+                store.send(.toggleClock)
             }
         }
         .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
@@ -114,7 +114,28 @@ struct GameControlView: View {
         }
     }
 
-    /// Two rows: +2 / +3, then the side stat and a timeout, for each team.
+    /// Everything used less often than a score or the clock.
+    private var moreMenu: some View {
+        Menu {
+            #if !BENCH_TOOLS
+            Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+            Divider()
+            #endif
+            Button("Next Period", systemImage: "chevron.right") { store.send(.nextPeriod) }
+            Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
+            Button("Message on Board…", systemImage: "text.bubble") { showingMessages = true }
+            Button("Sound Horn", systemImage: "megaphone") { store.send(.horn) }
+            Button("Switch Possession Arrow", systemImage: "arrow.left.arrow.right") { store.send(.togglePossession) }
+            Button("Scoreboard Connection…", systemImage: "ipad.landscape") { showingBoards = true }
+            Divider()
+            Button("New Game", systemImage: "arrow.counterclockwise", role: .destructive) { confirmingNewGame = true }
+        } label: {
+            SDIconLabel("ellipsis", onInk: true)
+        }
+        .accessibilityLabel("More")
+    }
+
+    /// Two rows: +2 / +3 score pads, then the side stat and a timeout, for each team.
     /// (Tapping a score on the board already gives +1.)
     private var quickButtons: some View {
         VStack(spacing: 6) {
@@ -139,16 +160,11 @@ struct GameControlView: View {
             store.send(.foul(side, 1))
         } label: {
             HStack(spacing: 4) {
-                Text(stat.label).font(.subheadline.weight(.heavy))
-                Text("\(state[side].fouls)").font(.subheadline.monospacedDigit()).opacity(0.7)
+                Text(stat.label).font(SD.stat(13))
+                Text("\(state[side].fouls)").font(SD.stat(13).monospacedDigit()).opacity(0.7)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .foregroundStyle(Theme.color(for: side))
         }
-        .buttonStyle(.bordered)
-        .tint(Theme.color(for: side))
+        .buttonStyle(ScorePadStyle(height: SD.controlHeight, tint: Theme.color(for: side), filled: false))
         .contextMenu {
             Button("Subtract 1", systemImage: "minus") { store.send(.foul(side, -1)) }
         }
@@ -160,14 +176,11 @@ struct GameControlView: View {
             store.send(.timeout(side))
         } label: {
             HStack(spacing: 4) {
-                Text("T.O.").font(.subheadline.weight(.heavy))
-                Text("\(state[side].timeoutsLeft)").font(.subheadline.monospacedDigit()).opacity(0.7)
+                Text("T.O.").font(SD.stat(13))
+                Text("\(state[side].timeoutsLeft)").font(SD.stat(13).monospacedDigit()).opacity(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .foregroundStyle(Theme.color(for: side))
         }
-        .buttonStyle(.bordered)
-        .tint(Theme.color(for: side))
+        .buttonStyle(ScorePadStyle(height: SD.controlHeight, tint: Theme.color(for: side), filled: false))
         .disabled(state[side].timeoutsLeft == 0)
         .accessibilityLabel("\(state[side].name) timeout, \(state[side].timeoutsLeft) left")
     }
@@ -176,13 +189,9 @@ struct GameControlView: View {
         Button {
             store.send(.points(side, amount))
         } label: {
-            Text("+\(amount)")
-                .font(.headline.weight(.heavy))
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .foregroundStyle(side == .home ? .black : .white)
+            Text("+\(amount)").font(SD.score(24))
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.color(for: side))
+        .buttonStyle(ScorePadStyle(height: SD.scorePad, tint: Theme.color(for: side), filled: true))
         .accessibilityLabel("\(state[side].name) plus \(amount)")
     }
 
@@ -196,13 +205,46 @@ struct GameControlView: View {
             }
             Spacer()
             Button("End") { store.send(.endTimeout) }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.amber)
+                .buttonStyle(SDButtonStyle(.second, onInk: true))
+                .frame(width: 90)
         }
-        .font(.subheadline.weight(.semibold))
+        .font(SD.body(15, weight: .semibold))
+        .foregroundStyle(Theme.amber)
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Theme.amber.opacity(0.18), in: .rect(cornerRadius: 14))
+        .padding(.vertical, 6)
+        .background(Theme.panel, in: .rect(cornerRadius: SD.corner))
+    }
+}
+
+/// Score pads on the scoreboard (they keep their bigger 56 pt height): a raised ink pad with the
+/// team's color as text, or an outline for the smaller stat and timeout pads.
+struct ScorePadStyle: ButtonStyle {
+    var height: CGFloat = SD.scorePad
+    var tint: Color
+    var filled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        ScorePadBody(configuration: configuration, height: height, tint: tint, filled: filled)
+    }
+}
+
+private struct ScorePadBody: View {
+    let configuration: ButtonStyleConfiguration
+    let height: CGFloat
+    let tint: Color
+    let filled: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        configuration.label
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .foregroundStyle(tint)
+            .background(filled ? Theme.surface : Color.clear, in: .rect(cornerRadius: SD.corner))
+            .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(filled ? Color.clear : Theme.line, lineWidth: 1.5))
+            .contentShape(.rect(cornerRadius: SD.corner))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
 }
 
@@ -222,9 +264,9 @@ struct HomeCard<Content: View, Trailing: View>: View {
                 Button(action: onOpen) {
                     HStack {
                         Label(title, systemImage: systemImage)
-                            .font(.headline)
+                            .font(SD.body(15, weight: .semibold))
                         Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
+                            .font(SD.body(13).weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer()
                     }
@@ -238,7 +280,7 @@ struct HomeCard<Content: View, Trailing: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.panel, in: .rect(cornerRadius: 18))
+        .background(Theme.panel, in: .rect(cornerRadius: 14))
     }
 }
 
@@ -261,7 +303,7 @@ struct PracticeSummaryCard: View {
         } content: {
             if store.isOnBreak {
                 Text("Break · next drill starts when the clock hits 0:00")
-                    .font(.footnote.weight(.semibold))
+                    .font(SD.body(13, weight: .semibold))
                     .foregroundStyle(Theme.amber)
             }
             // Upcoming drills fill whatever room the screen has, without scrolling.
@@ -289,7 +331,7 @@ struct PracticeSummaryCard: View {
         let isCurrent = store.currentDrill?.id == drill.id && !store.isOnBreak
         return HStack(spacing: 8) {
             Text(store.startTime(of: drill).formatted(date: .omitted, time: .shortened))
-                .font(.caption.monospacedDigit())
+                .font(SD.mono(11))
                 .foregroundStyle(isCurrent ? Theme.clock : .secondary)
                 .frame(width: 64, alignment: .leading)
             Text(drill.name)
@@ -298,7 +340,7 @@ struct PracticeSummaryCard: View {
             Spacer()
             Text("\(Int(drill.minutes))").foregroundStyle(.secondary).monospacedDigit()
         }
-        .font(.subheadline)
+        .font(SD.body(13))
     }
 }
 
@@ -323,7 +365,7 @@ struct ConnectionIcons: View {
             .accessibilityLabel(boardLabel)
             .accessibilityHint("Shows scoreboard connection")
         }
-        .font(.body.weight(.semibold))
+        .font(SD.body(15).weight(.semibold))
     }
 
     private var boardColor: Color {
@@ -374,7 +416,7 @@ struct BoardPickerView: View {
                             Label(name, systemImage: "ipad.landscape")
                             Spacer()
                             statusView(link.boardStatuses[name] ?? .available)
-                                .font(.footnote)
+                                .font(SD.body(13))
                         }
                     }
                 } header: {
@@ -498,9 +540,7 @@ struct FlowButtons: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
             ForEach(items, id: \.self) { item in
                 Button(item) { action(item) }
-                    .font(.footnote.weight(.bold))
-                    .frame(maxWidth: .infinity)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SDButtonStyle(.second, onInk: true))
             }
         }
         .padding(.vertical, 4)

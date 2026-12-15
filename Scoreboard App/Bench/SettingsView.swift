@@ -5,6 +5,8 @@ struct SettingsView: View {
     let store: GameStore
     /// SCOPED Cloud sign-in belongs to SCOPED Vision; Bench Tools hides it.
     var showsAccount = true
+    /// v6: Bench Tools' You tab is paper; SCOPED Vision's old Team route stays ink.
+    var onPaper = false
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage("deviceRole") private var deviceRole = DeviceRole.automatic
     @State private var confirmingNewGame = false
@@ -70,7 +72,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Connect Scoreboard…", systemImage: "ipad.landscape") { showingBoards = true }
                     LabeledContent("Apple Watch",
                                    value: store.watch.isWatchReachable ? "Connected" : (store.watch.isWatchAppInstalled ? "Installed" : "Not installed"))
                     Toggle("Keep screen awake", isOn: $keepAwake)
@@ -105,8 +106,15 @@ struct SettingsView: View {
                 #endif
             }
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("Settings")
+            .background(onPaper ? SD.paper : Theme.background)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("You", kicker: "settings · teams, rules, devices", onInk: !onPaper)
+                    .background(onPaper ? SD.paper : Theme.background)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .sdMainButton(onInk: !onPaper) {
+                SDMainButton("Connect scoreboard", systemImage: "ipad.landscape", onInk: !onPaper) { showingBoards = true }
+            }
             .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
                 Button("New Game", role: .destructive) { store.newGame() }
             }

@@ -29,7 +29,7 @@ struct PracticeView: View {
                             DrillTableRow(store: store, drill: $drill, wide: wide)
                         }
                         .listRowInsets(EdgeInsets())
-                        .listRowBackground(store.currentDrill?.id == drill.id ? Theme.clock.opacity(0.08) : Color.white)
+                        .listRowBackground(store.currentDrill?.id == drill.id ? SD.accent.opacity(0.12) : SD.card)
                         .contextMenu {
                             Button("Start This Drill Now", systemImage: "play.fill") { store.load(drill, autoStart: true) }
                             Menu("Element: \(drill.element?.name ?? "None")", systemImage: drill.element?.icon ?? "circle.dashed") {
@@ -59,20 +59,25 @@ struct PracticeView: View {
                     .onDelete { store.drills.remove(atOffsets: $0) }
 
                     Button("Add Drill", systemImage: "plus") { addDrill() }
-                        .listRowBackground(Color.white)
+                        .font(SD.body(15, weight: .semibold))
+                        .foregroundStyle(SD.ink)
+                        .frame(minHeight: SD.minTouch)
+                        .listRowBackground(SD.card)
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .background(Color.white)
-            .navigationBarTitleDisplayMode(.inline)
+            .background(SD.paper)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SDHeader("Practice", kicker: "practice.plan · \(store.drills.count) drills", onInk: false) {
+                    SDIconButton("Print", systemImage: "printer", onInk: false) { printPlan() }
+                }
+                .background(SD.paper)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .sdMainButton(onInk: false) { practiceControl }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Print", systemImage: "printer") { printPlan() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    practiceControl
-                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") {
@@ -85,7 +90,7 @@ struct PracticeView: View {
                     .presentationDetents([.height(340)])
             }
         }
-        // Paper look, like the printout and Hoops Geek.
+        // Paper, like the printout.
         .environment(\.colorScheme, .light)
     }
 
@@ -94,7 +99,8 @@ struct PracticeView: View {
     private var planHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Practice plan name", text: $store.planName, axis: .vertical)
-                .font(.title2.weight(.bold))
+                .font(SD.title(24))
+                .foregroundStyle(SD.ink)
             // Minutes by element (design guide v4): the style of this practice at a glance.
             if !store.drills.isEmpty {
                 let split = store.minutesByElement
@@ -106,7 +112,7 @@ struct PracticeView: View {
                 } label: {
                     Label(scheduleText, systemImage: "clock")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SDButtonStyle(.second, onInk: false))
                 Menu {
                     Picker("Break between drills", selection: $store.breakMinutes) {
                         Text("No breaks").tag(0.0)
@@ -117,9 +123,8 @@ struct PracticeView: View {
                 } label: {
                     Label(store.breakMinutes == 0 ? "No breaks" : "\(Int(store.breakMinutes)) min breaks", systemImage: "cup.and.saucer")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SDButtonStyle(.second, onInk: false))
             }
-            .font(.footnote)
             if store.state.mode == .practice {
                 nowBar
                 #if !BENCH_TOOLS
@@ -139,39 +144,40 @@ struct PracticeView: View {
     private var nowBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.isOnBreak ? "BREAK" : "NOW")
-                    .font(.caption.weight(.heavy))
-                    .foregroundStyle(Theme.clock)
+                Text(store.isOnBreak ? "// break" : "// now")
+                    .font(SD.mono(11, weight: .bold))
+                    .foregroundStyle(SD.accentOnPaper)
                 Text(store.isOnBreak ? "Next: \(store.nextDrill?.name ?? "—")" : (store.currentDrill?.name ?? store.state.drillName))
-                    .font(.subheadline.weight(.semibold))
+                    .font(SD.body(15, weight: .semibold))
+                    .foregroundStyle(SD.ink)
                     .lineLimit(1)
             }
             Spacer()
             TimelineView(ClockSchedule(clock: store.state.clock)) { context in
                 Text(Theme.clockText(store.state.clock.remaining(at: context.date)))
-                    .font(.title.weight(.bold).monospacedDigit())
-                    .foregroundStyle(Theme.clock)
+                    .font(SD.score(28).monospacedDigit())
+                    .foregroundStyle(SD.ink)
             }
+            Button("End", role: .destructive) { store.endPractice() }
+                .buttonStyle(SDButtonStyle(.end, onInk: false))
+                .frame(width: 72)
+                .accessibilityLabel("End practice")
         }
         .padding(10)
-        .background(Theme.clock.opacity(0.08), in: .rect(cornerRadius: 12))
+        .background(SD.card, in: .rect(cornerRadius: SD.corner))
+        .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(SD.accent, lineWidth: 1.5))
     }
 
-    /// Small start control; once practice is running it offers Next Drill and End Practice.
+    /// The screen's main button: Start practice, then Next drill while it runs.
+    /// End practice is the red outline button in the Now bar.
     @ViewBuilder
     private var practiceControl: some View {
         if store.currentDrill == nil {
-            Button("Start Practice", systemImage: "play.fill") { store.startPractice() }
-                .tint(Theme.go)
+            SDMainButton("Start practice", systemImage: "play.fill", onInk: false) { store.startPractice() }
                 .disabled(store.drills.isEmpty)
         } else {
-            Menu("Practice Controls", systemImage: "forward.fill") {
-                Button("Next Drill", systemImage: "forward.fill") { store.goToNextDrill() }
-                    .disabled(store.nextDrill == nil)
-                Button("End Practice", systemImage: "stop.fill", role: .destructive) {
-                    store.endPractice()
-                }
-            }
+            SDMainButton("Next drill", systemImage: "forward.fill", onInk: false) { store.goToNextDrill() }
+                .disabled(store.nextDrill == nil)
         }
     }
 
@@ -247,12 +253,12 @@ private struct TableHeaderRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color(white: 0.95))
+        .background(SD.paperSunk)
         .accessibilityElement(children: .combine)
     }
 
     private func cell(_ text: String) -> some View {
-        Text(text).font(.footnote.weight(.bold))
+        Text(text.lowercased()).font(SD.mono(11, weight: .bold)).foregroundStyle(SD.mutedOnPaper)
     }
 }
 
@@ -276,7 +282,8 @@ private struct SectionHeaderRow: View {
                 }
             Text("—")
         }
-        .font(.footnote.weight(.heavy))
+        .font(SD.stat(13))
+        .foregroundStyle(SD.ink)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .onAppear { text = drill.section }
@@ -308,15 +315,15 @@ private struct DrillTableRow: View {
                     .keyboardType(.decimalPad)
                     .accessibilityLabel("Minutes")
             }
-            .font(.subheadline)
+            .font(SD.stat(15))
             .frame(width: Column.mins, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(elapsed(store.offsetMinutes(of: drill)))
-                    .font(.subheadline.monospacedDigit())
+                    .font(SD.stat(15).monospacedDigit())
                 Text(store.startTime(of: drill).formatted(date: .omitted, time: .shortened))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(SD.mono(11))
+                    .foregroundStyle(SD.mutedOnPaper)
             }
             .frame(width: Column.time, alignment: .leading)
 
@@ -339,19 +346,19 @@ private struct DrillTableRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if let element = drill.element {
                 Image(systemName: element.icon)
-                    .font(.caption)
+                    .font(SD.body(13))
                     .foregroundStyle(element.textOnPaper)
                     .accessibilityLabel(element.name)
             }
             TextField("Drill name", text: $drill.name, axis: .vertical)
-                .font(.subheadline.weight(.semibold))
+                .font(SD.body(15, weight: .semibold))
         }
     }
 
     private var notesField: some View {
         TextField("Notes", text: $drill.notes, axis: .vertical)
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(SD.body(13))
+            .foregroundStyle(SD.mutedOnPaper)
     }
 
     /// Elapsed time from the start of practice, like the printout: "0:15", "1:20".
@@ -448,10 +455,10 @@ private struct PrintablePlan: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title.isEmpty ? "Practice Plan" : title)
-                .font(.system(size: 22, weight: .bold))
+                .font(SD.title(24))
             if breakMinutes > 0 {
                 Text("\(Int(breakMinutes)) min break between drills")
-                    .font(.system(size: 10))
+                    .font(SD.body(11))
                     .foregroundStyle(.gray)
             }
             VStack(spacing: 0) {
@@ -459,7 +466,7 @@ private struct PrintablePlan: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     if !row.section.isEmpty, index == 0 || rows[index - 1].section != row.section {
                         Text("— \(row.section) —")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(SD.stat(11))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
                             .overlay(Rectangle().stroke(border, lineWidth: 0.5))
@@ -488,7 +495,7 @@ private struct PrintablePlan: View {
 
     private func cell(_ text: String, bold: Bool) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: bold ? .semibold : .regular))
+            .font(SD.body(11, weight: bold ? .semibold : .medium))
             .fixedSize(horizontal: false, vertical: true)
             .padding(6)
             .frame(maxHeight: .infinity, alignment: .topLeading)

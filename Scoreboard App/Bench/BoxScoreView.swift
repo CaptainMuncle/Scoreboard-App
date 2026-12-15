@@ -1,9 +1,8 @@
 import SwiftUI
 
-// The box score that pulls down over the scoreboard (design guide v4: one pull-down per
-// screen, on a yin-yang ring of at least 44 points; pulling it brings the top half down).
-// Numbers use the same LED digits as the board, so it reads like a real scoreboard.
-// The ring here is a plain placeholder: swap in the design guide's own art when it lands.
+// The box score that pulls down over the scoreboard. Design guide v6 keeps the pull ring only
+// where it opens something full size, and this is one: a solid 44 pt ring above the board.
+// Numbers use the same Inter 800 digits as the board.
 
 /// A scoreboard with a box score that pulls down over it.
 ///
@@ -34,7 +33,7 @@ struct ScoreboardWithBoxScore: View {
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .overlay {
-                if outlined { RoundedRectangle(cornerRadius: cornerRadius).stroke(Color.white.opacity(0.12)) }
+                if outlined { RoundedRectangle(cornerRadius: cornerRadius).stroke(Theme.line, lineWidth: 1) }
             }
             .modifier(BoardAspect(ratio: boardAspect))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { boardHeight = max(1, $0) }
@@ -127,8 +126,8 @@ struct BoxScoreView: View {
     private func header(_ u: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text("BOX SCORE")
-                .font(SD.condensed(7 * u, weight: .heavy))
-                .foregroundStyle(.white)
+                .font(SD.score(7 * u))
+                .foregroundStyle(Theme.score)
             Text(state.mode == .practice ? "PRACTICE" : state.periodLabel)
                 .font(SD.mono(4.5 * u))
                 .foregroundStyle(SD.mutedOnInk)
@@ -143,8 +142,9 @@ struct BoxScoreView: View {
                         .font(SD.body(max(11, 4.6 * u), weight: .semibold))
                         .padding(.horizontal, 10)
                         .frame(minHeight: SD.minTouch)
-                        .foregroundStyle(onDisplay ? SD.ink : .white)
-                        .background(onDisplay ? Theme.accent : Theme.surface, in: .capsule)
+                        .foregroundStyle(onDisplay ? SD.ink : Theme.score)
+                        .background(onDisplay ? Theme.accent : Color.clear, in: .capsule)
+                        .overlay(Capsule().stroke(onDisplay ? Color.clear : Theme.line, lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)
             }
@@ -230,13 +230,13 @@ struct BoxScoreView: View {
         .minimumScaleFactor(0.5)
     }
 
-    private func flowFact(_ title: String, _ value: String, _ u: CGFloat, tint: Color = .white) -> some View {
+    private func flowFact(_ title: String, _ value: String, _ u: CGFloat, tint: Color = Theme.score) -> some View {
         VStack(alignment: .leading, spacing: 0.5 * u) {
             Text(title)
                 .font(SD.mono(3.6 * u))
                 .foregroundStyle(SD.mutedOnInk)
             Text(value)
-                .font(SD.condensed(6 * u))
+                .font(SD.score(6 * u))
                 .foregroundStyle(tint)
         }
         .accessibilityElement(children: .combine)
@@ -247,12 +247,12 @@ struct BoxScoreView: View {
     private func digits(_ value: Int?, _ side: TeamSide, size: CGFloat) -> some View {
         // A period not played yet shows as an unlit cell, like a real board.
         SegmentText(text: value.map { Theme.digits($0, width: $0 > 9 ? 2 : 1) } ?? " ",
-                    color: Theme.color(for: side), size: size, glow: false)
+                    color: Theme.color(for: side), size: size)
     }
 
     private func columnLabel(_ text: String, _ u: CGFloat) -> some View {
         Text(text)
-            .font(SD.condensed(4.8 * u, weight: .semibold))
+            .font(SD.mono(4.8 * u, weight: .semibold))
             .foregroundStyle(SD.mutedOnInk)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -260,14 +260,15 @@ struct BoxScoreView: View {
 
     private func teamLabel(_ side: TeamSide, _ u: CGFloat) -> some View {
         Text(state[side].name.uppercased())
-            .font(SD.condensed(6 * u))
+            .font(SD.score(6 * u))
             .foregroundStyle(Theme.color(for: side))
             .lineLimit(1)
             .minimumScaleFactor(0.4)
     }
 }
 
-/// The pull-down ring: a solid circle with a yin-yang inside (no dotted lines).
+/// The pull-down ring: a solid circle with a yin-yang inside (no dotted lines). v6 keeps it here
+/// because it opens the box score over the whole board.
 /// It turns as the box score comes down, so you can see it is the thing to pull.
 struct YinYangRing: View {
     /// 0 closed, 1 fully open.
@@ -276,7 +277,6 @@ struct YinYangRing: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.surface)
-            Circle().stroke(Theme.line2, lineWidth: 1.5)
             Circle().fill(SD.ink).frame(width: 26, height: 26)
             YinYangHalf().fill(SD.paper).frame(width: 26, height: 26)
             Circle().stroke(SD.paper, lineWidth: 1.5).frame(width: 26, height: 26)
@@ -314,7 +314,7 @@ struct YinYangHalf: Shape {
                                   .points(.guest, 2), .points(.guest, 1), .points(.home, 3), .points(.home, 2)] {
         state.apply(command)
     }
-    return ScoreboardWithBoxScore(state: state, onCommand: { _ in }, cornerRadius: 18, boardAspect: 1.5, outlined: true)
+    return ScoreboardWithBoxScore(state: state, onCommand: { _ in }, cornerRadius: 14, boardAspect: 1.5, outlined: true)
         .padding()
         .background(Theme.background)
 }

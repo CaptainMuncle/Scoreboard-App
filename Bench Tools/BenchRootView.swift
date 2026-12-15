@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Bench Tools' five tabs from the design guide: Home, Practice, Score, Library, You.
-/// Planning tabs are white paper; Score is black because it is live.
+/// Planning tabs are white paper; Score is black because it is live. The app accent is fire
+/// (the selected tab, the current step, switches that are on).
 enum BenchTab: Hashable {
     case home, practice, score, library, you
 }
@@ -36,11 +37,12 @@ struct BenchRootView: View {
                     .environment(\.colorScheme, .light)
             }
             Tab("You", systemImage: "person.crop.circle", value: .you) {
-                SettingsView(store: store, showsAccount: false)
-                    .environment(\.colorScheme, .dark)
+                SettingsView(store: store, showsAccount: false, onPaper: true)
+                    .environment(\.colorScheme, .light)
             }
         }
-        .tint(SD.ball)
+        .tint(SD.accent)
+        .font(SD.body())
         .onChange(of: scoreTab) { _, new in
             switch new {
             case .practice: tab = .practice
@@ -57,7 +59,6 @@ struct BenchRootView: View {
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = keepAwake
-            ScopedFonts.register()
             SD.registerFonts()
         }
         .onChange(of: keepAwake) { _, value in UIApplication.shared.isIdleTimerDisabled = value }
@@ -65,6 +66,7 @@ struct BenchRootView: View {
 }
 
 /// Home: what's next today, on paper. Practice and the game can be run from here.
+/// v6 layout: header, cards, and one main button above the tabs (start or move on in practice).
 struct BenchHomeView: View {
     let store: GameStore
     @Binding var tab: BenchTab
@@ -77,20 +79,35 @@ struct BenchHomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SDCodeLabel(Date.now.formatted(.dateTime.weekday(.wide).month().day()), onInk: false)
-                    Text("Today")
-                        .font(SD.script(52))
-                        .foregroundStyle(SD.ink)
-                        .accessibilityAddTraits(.isHeader)
+                    SDHeader("Today", kicker: "bench.tools · " + Date.now.formatted(.dateTime.weekday(.wide).month().day()), onInk: false)
+                        .padding(.horizontal, -SD.margin)
 
                     practiceCard
                     gameCard
                     libraryCard
                 }
-                .padding(20)
+                .padding(.horizontal, SD.margin)
+                .padding(.bottom, 20)
             }
             .background(SD.paper)
             .toolbar(.hidden, for: .navigationBar)
+            .sdMainButton(onInk: false) { mainButton }
+        }
+    }
+
+    /// The most common next step: start practice, or move to the next drill while it runs.
+    @ViewBuilder
+    private var mainButton: some View {
+        if practiceRunning {
+            SDMainButton("Next drill", systemImage: "forward.fill", onInk: false) { store.goToNextDrill() }
+                .disabled(store.nextDrill == nil)
+        } else if drillCount == 0 {
+            SDMainButton("Plan practice", systemImage: "list.bullet", onInk: false) { tab = .practice }
+        } else {
+            SDMainButton("Start practice", systemImage: "play.fill", onInk: false) {
+                store.startPractice()
+                tab = .practice
+            }
         }
     }
 
@@ -104,11 +121,11 @@ struct BenchHomeView: View {
                 if practiceRunning { SDLiveTag(text: store.isOnBreak ? "BREAK" : "LIVE") }
             }
             Text(store.planName.isEmpty ? "Practice plan" : store.planName)
-                .font(SD.condensed(26))
+                .font(SD.title(24))
                 .foregroundStyle(SD.ink)
                 .lineLimit(2)
             Text(drillCount == 0 ? "No drills yet" : "\(drillCount) drills, \(minutes) min, starts \(store.todaysStart.formatted(date: .omitted, time: .shortened))")
-                .font(SD.body(14))
+                .font(SD.body(13))
                 .foregroundStyle(SD.mutedOnPaper)
 
             if drillCount > 0 {
@@ -122,29 +139,19 @@ struct BenchHomeView: View {
                         Text("Now: \(drill.name)").font(SD.body(15, weight: .semibold)).foregroundStyle(SD.ink)
                     }
                     if let next = store.nextDrill {
-                        Text("Next: \(next.name)").font(SD.body(14)).foregroundStyle(SD.mutedOnPaper)
+                        Text("Next: \(next.name)").font(SD.body(13)).foregroundStyle(SD.mutedOnPaper)
                     }
                 }
                 HStack(spacing: 10) {
-                    Button("Next drill") { store.goToNextDrill() }
-                        .buttonStyle(SDButtonStyle(primary: true))
-                        .disabled(store.nextDrill == nil)
+                    Button("Open practice") { tab = .practice }
+                        .buttonStyle(SDButtonStyle(.second, onInk: false))
                     Button("End") { store.endPractice() }
-                        .buttonStyle(SDButtonStyle(primary: false, onInk: false))
+                        .buttonStyle(SDButtonStyle(.end, onInk: false))
                         .frame(maxWidth: 110)
                 }
             } else {
-                HStack(spacing: 10) {
-                    Button("Start practice") {
-                        store.startPractice()
-                        tab = .practice
-                    }
-                    .buttonStyle(SDButtonStyle(primary: true))
-                    .disabled(drillCount == 0)
-                    Button("Edit plan") { tab = .practice }
-                        .buttonStyle(SDButtonStyle(primary: false, onInk: false))
-                        .frame(maxWidth: 130)
-                }
+                Button("Edit plan") { tab = .practice }
+                    .buttonStyle(SDButtonStyle(.second, onInk: false))
             }
         }
     }
@@ -162,26 +169,25 @@ struct BenchHomeView: View {
                 scoreColumn(store.state.home.name, store.state.home.score)
                 Spacer()
                 VStack(spacing: 2) {
-                    Text("// Q\(store.state.period)").font(SD.mono(12)).foregroundStyle(SD.mutedOnInk)
+                    Text("// q\(store.state.period)").font(SD.mono(11)).foregroundStyle(SD.mutedOnInk)
                     TimelineView(.periodic(from: .now, by: 0.2)) { context in
                         Text(Theme.clockText(store.state.clock.remaining(at: context.date)))
-                            .font(SD.condensed(24))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.clock)
+                            .font(SD.score(24).monospacedDigit())
+                            .foregroundStyle(Theme.score)
                     }
                 }
                 Spacer()
                 scoreColumn(store.state.guest.name, store.state.guest.score)
             }
             Button("Open scoreboard") { tab = .score }
-                .buttonStyle(SDButtonStyle(primary: true))
+                .buttonStyle(SDButtonStyle(.second, onInk: true))
         }
     }
 
     private func scoreColumn(_ name: String, _ score: Int) -> some View {
         VStack(spacing: 2) {
-            Text(name.uppercased()).font(SD.mono(12)).foregroundStyle(SD.mutedOnInk).lineLimit(1)
-            Text("\(score)").font(SD.condensed(48)).monospacedDigit().foregroundStyle(.white)
+            Text(name.lowercased()).font(SD.mono(11)).foregroundStyle(SD.mutedOnInk).lineLimit(1)
+            Text("\(score)").font(SD.score(48).monospacedDigit()).foregroundStyle(Theme.score)
         }
         .frame(minWidth: 80)
     }
@@ -192,7 +198,7 @@ struct BenchHomeView: View {
         SDCard {
             SDCodeLabel("Library", onInk: false)
             Text("Plays and drills")
-                .font(SD.condensed(26))
+                .font(SD.title(24))
                 .foregroundStyle(SD.ink)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -202,18 +208,19 @@ struct BenchHomeView: View {
                 }
             }
             Button("Open library") { tab = .library }
-                .buttonStyle(SDButtonStyle(primary: false, onInk: false))
+                .buttonStyle(SDButtonStyle(.second, onInk: false))
         }
     }
 }
 
-/// Library: the play creator, and every drill in the plan, searchable and filtered by element.
-/// Tap a drill to run it now; press and hold to mark its element.
+/// Library: every drill in the plan, searchable and filtered by element, and the play creator
+/// (the main button). Tap a drill to run it now; press and hold to mark its element.
 struct BenchLibraryView: View {
     @Bindable var store: GameStore
     @Binding var tab: BenchTab
     @State private var search = ""
     @State private var filter: SD.Playstyle?
+    @State private var showingPlays = false
 
     private struct DrillGroup: Identifiable {
         let name: String
@@ -243,44 +250,6 @@ struct BenchLibraryView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink {
-                        PlayCreatorWebView()
-                            .ignoresSafeArea(edges: .bottom)
-                            .navigationTitle("Play creator")
-                            .navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        Label("Play creator", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                            .font(SD.body(16, weight: .semibold))
-                    }
-                    .listRowBackground(SD.card)
-                } header: {
-                    SDCodeLabel("Plays", onInk: false)
-                } footer: {
-                    Text("Same court, players and lines as the SCOPED game. Opens the web play creator until the native one is built.")
-                }
-
-                Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(SD.Playstyle.allCases) { element in
-                                Button {
-                                    filter = filter == element ? nil : element
-                                } label: {
-                                    SDElementChip(element: element, selected: filter == nil || filter == element)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(filter == element ? .isSelected : [])
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                } header: {
-                    SDCodeLabel("Drills", onInk: false)
-                }
-
                 ForEach(sections) { section in
                     Section {
                         ForEach(section.drills) { drill in
@@ -295,17 +264,83 @@ struct BenchLibraryView: View {
                     Section {
                         if store.drills.isEmpty {
                             Button("Add drills in the practice plan") { tab = .practice }
+                                .buttonStyle(SDButtonStyle(.second, onInk: false))
                         } else {
-                            Text("No drills match.").foregroundStyle(SD.mutedOnPaper)
+                            Text("No drills match.").font(SD.body(15)).foregroundStyle(SD.mutedOnPaper)
                         }
                     }
+                    .listRowBackground(Color.clear)
+                }
+
+                Section {
+                    EmptyView()
+                } footer: {
+                    Text("Tap a drill to load it on the practice clock. Press and hold to mark its element. The play creator uses the same court, players and lines as the SCOPED game; it opens the web play creator until the native one is built.")
+                        .font(SD.body(13))
+                        .foregroundStyle(SD.mutedOnPaper)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(SD.paper)
-            .navigationTitle("Library")
-            .searchable(text: $search, prompt: "Search drills")
+            .safeAreaInset(edge: .top, spacing: 0) { top }
+            .toolbar(.hidden, for: .navigationBar)
+            .sdMainButton(onInk: false) {
+                SDMainButton("Open play creator", systemImage: "point.topleft.down.to.point.bottomright.curvepath", onInk: false) {
+                    showingPlays = true
+                }
+            }
+            .navigationDestination(isPresented: $showingPlays) {
+                PlayCreatorWebView()
+                    .ignoresSafeArea(edges: .bottom)
+                    .navigationTitle("Play creator")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar(.visible, for: .navigationBar)
+            }
         }
+    }
+
+    /// Header, search and the element filter, on paper above the list.
+    private var top: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SDHeader("Library", kicker: "library.drills = \(store.drills.count)", onInk: false) {
+                SDIconButton("New drill", systemImage: "plus", onInk: false) { tab = .practice }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(SD.mutedOnPaper)
+                    TextField("Search drills", text: $search)
+                        .font(SD.body(15))
+                        .foregroundStyle(SD.ink)
+                        .submitLabel(.search)
+                    if !search.isEmpty {
+                        Button("Clear search", systemImage: "xmark.circle.fill") { search = "" }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(SD.mutedOnPaper)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(height: SD.controlHeight)
+                .background(SD.card, in: RoundedRectangle(cornerRadius: SD.corner))
+                .overlay(RoundedRectangle(cornerRadius: SD.corner).stroke(SD.paperLine, lineWidth: 1.5))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(SD.Playstyle.allCases) { element in
+                            Button {
+                                filter = filter == element ? nil : element
+                            } label: {
+                                SDElementChip(element: element, selected: filter == nil || filter == element)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(filter == element ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, SD.margin)
+        }
+        .padding(.bottom, 8)
+        .background(SD.paper)
     }
 
     private func drillRow(_ drill: Drill) -> some View {
@@ -318,7 +353,7 @@ struct BenchLibraryView: View {
                     .foregroundStyle(drill.element?.textOnPaper ?? SD.mutedOnPaper)
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(drill.name).font(SD.body(16, weight: .semibold)).foregroundStyle(SD.ink)
+                    Text(drill.name).font(SD.body(15, weight: .semibold)).foregroundStyle(SD.ink)
                     Text("\(drill.minutes.formatted()) min" + (drill.notes.isEmpty ? "" : " · \(drill.notes)"))
                         .font(SD.body(13))
                         .foregroundStyle(SD.mutedOnPaper)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A table scoreboard laid out on a 150 × 100 unit grid that scales to fill any space:
-/// red clock on top, fouls in the corners, white home and blue away scores below.
+/// the clock on top (Inter 800, paper on ink), fouls in the corners, paper home and water-blue away scores below.
 ///
 /// Pass `onCommand` to make it a live controller (the phone preview): tap the clock to
 /// start/stop, tap a score to add 1, tap fouls to add one, tap the period to advance.
@@ -65,7 +65,7 @@ struct ScoreboardView: View {
             let text = Theme.clockText(state.clock.remaining(at: context.date))
             // A fourth digit ("10:00") needs a slightly smaller clock to fit.
             let digitCount = text.filter(\.isNumber).count
-            SegmentText(text: text, color: Theme.clock, size: (digitCount > 3 ? 44 : 54) * u)
+            SegmentText(text: text, color: Theme.score, size: (digitCount > 3 ? 44 : 54) * u)
                 .frame(maxHeight: .infinity)
         }
         .padding(.top, 2 * u)
@@ -94,9 +94,8 @@ struct ScoreboardView: View {
             label(stat.label, size: 7 * u)
             SegmentText(text: Theme.digits(value, width: value > 9 ? 2 : 1), color: Theme.color(for: side), size: 22 * u)
             Text("BONUS")
-                .font(.system(size: 4.5 * u, weight: .heavy))
-                .fontWidth(.condensed)
-                .foregroundStyle(state.inBonus(side) ? Theme.clock : .clear)
+                .font(SD.score(4.5 * u))
+                .foregroundStyle(state.inBonus(side) ? SD.endOnInk : .clear)
         }
         .frame(width: 30 * u)
         .padding(.top, 3 * u)
@@ -119,9 +118,8 @@ struct ScoreboardView: View {
 
     private func teamName(_ side: TeamSide, _ u: CGFloat) -> some View {
         Text(state[side].name)
-            .font(.system(size: 9 * u, weight: .bold))
-            .fontWidth(.condensed)
-            .foregroundStyle(.white)
+            .font(SD.score(9 * u))
+            .foregroundStyle(Theme.score)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
             .frame(width: 60 * u)
@@ -136,9 +134,8 @@ struct ScoreboardView: View {
                 Text(state.periodLabel)
             }
         }
-        .font(.system(size: 8 * u, weight: .bold))
-        .fontWidth(.condensed)
-        .foregroundStyle(.white)
+        .font(SD.score(8 * u))
+        .foregroundStyle(Theme.score)
         .lineLimit(1)
         .minimumScaleFactor(0.4)
         .frame(width: 30 * u)
@@ -190,7 +187,7 @@ struct ScoreboardView: View {
     private func arrow(_ side: TeamSide, _ u: CGFloat) -> some View {
         let lit = state.possession == side
         return Triangle(pointsLeft: side == .home)
-            .fill(lit ? Theme.clock : Theme.clock.opacity(Theme.ghostOpacity))
+            .fill(lit ? SD.ballOnInk : SD.ballOnInk.opacity(Theme.ghostOpacity))
             .frame(width: 5 * u, height: 6 * u)
     }
 
@@ -234,8 +231,7 @@ struct ScoreboardView: View {
 
     private func stripText(_ text: String, color: Color, _ u: CGFloat) -> some View {
         Text(text)
-            .font(.system(size: 5 * u, weight: .bold))
-            .fontWidth(.condensed)
+            .font(SD.score(5 * u))
             .foregroundStyle(color)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
@@ -243,9 +239,8 @@ struct ScoreboardView: View {
 
     private func label(_ text: String, size: CGFloat) -> some View {
         Text(text)
-            .font(.system(size: size, weight: .bold))
-            .fontWidth(.condensed)
-            .foregroundStyle(.white)
+            .font(SD.score(size))
+            .foregroundStyle(Theme.score)
             .lineLimit(1)
             .fixedSize()
     }

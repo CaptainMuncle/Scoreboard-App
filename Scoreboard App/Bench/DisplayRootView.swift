@@ -30,7 +30,7 @@ struct DisplayRootView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            SD.ink.ignoresSafeArea()
             if let model {
                 if let state = model.state {
                     // Edge to edge: the clock and scores get every pixel.
@@ -72,22 +72,27 @@ struct DisplayRootView: View {
             Image(systemName: link.isConnecting ? "antenna.radiowaves.left.and.right" : "ipad.landscape")
                 .font(.system(size: 64))
                 .foregroundStyle(Theme.clock)
+            HStack(spacing: 10) {
+                SDMark(size: 10)
+                Text("// big board").font(SD.mono(17)).foregroundStyle(SD.mutedOnInk)
+            }
             Text(link.isConnecting ? "Coach connecting…" : "Waiting for coach")
-                .font(.largeTitle.weight(.bold))
+                .font(SD.title(48))
+                .foregroundStyle(Theme.score)
             if let problem = link.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
-                    .font(.title3.weight(.semibold))
+                    .font(SD.body(20, weight: .semibold))
                     .foregroundStyle(Theme.stop)
                     .frame(maxWidth: 620)
             } else {
                 Text("Open Scoreboard on your iPhone. It connects to “\(name)” on its own.")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .font(SD.body(20))
+                    .foregroundStyle(SD.mutedOnInk)
                     .frame(maxWidth: 620)
             }
             Text("Keep Wi-Fi and Bluetooth on and any VPN off. No internet needed. Press and hold anywhere to rename this board.")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
+                .font(SD.body(15))
+                .foregroundStyle(SD.mutedOnInk)
         }
         .multilineTextAlignment(.center)
         .padding()
@@ -101,7 +106,7 @@ struct DisplayRootView: View {
                 HStack {
                     Spacer()
                     Label("Reconnecting to coach…", systemImage: "antenna.radiowaves.left.and.right.slash")
-                        .font(.footnote.weight(.semibold))
+                        .font(SD.body(15, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .glassEffect()
