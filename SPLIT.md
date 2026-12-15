@@ -31,8 +31,20 @@ The Unity demo (`scoped-demo` repo) is left as it is. Deleting it is your call.
   fonts, and shared parts (code label, LIVE tag, player disc, button, card). `Theme` in
   `Shared/ScopedTheme.swift` now reads from it, so older screens pick up ink, the orange ball and the
   playstyle colors without being rewritten.
-- **Fonts.** Drop `CaveatBrush-Regular.ttf`, `SpaceGrotesk-Bold.ttf` and `JetBrainsMono-Regular.ttf`
-  into `Shared/Fonts/` and they switch on by themselves. Until then the system fonts stand in.
+- **Design guide version 4.** Brighter ball orange `#E8731F` (never as text on paper), element chips in
+  place of pennant tags, and a minutes-by-element bar.
+- **Fonts (version 4).** Drop `GreatVibes-Regular.ttf`, `BarlowCondensed-Bold.ttf`, `Inter-Regular.ttf` and
+  `JetBrainsMono-Regular.ttf` into `Shared/Fonts/` and they switch on by themselves. Until then iOS fonts
+  stand in: Snell Roundhand for the script and the condensed system font for scores.
+
+## What works better now
+
+- **Bench Home** runs practice: Start practice, then Now and Next with a Next drill button and End, plus the
+  live score and a ticking clock. Each card opens its tab.
+- **Elements on drills.** Press and hold a drill in the practice plan or the library to mark it Fire, Water,
+  Earth or Air. The plan header and Home show minutes by element. Older saved drills open with no element.
+- **Library** is searchable, filters by element, and a tap loads that drill on the practice clock.
+- **SCOPED Vision Record** has a second button to record a game playing in another app (Hudl, YouTube).
 
 ## Still shared, on purpose for now
 
@@ -45,10 +57,14 @@ Track Game button, and Vision's old Team tab opens the scoreboard). Each app onl
 1. Done: Bench Tools hides the Track Game button, the camera stats card, the camera coach card and the
    Camera Goal menu. The Bench target sets `BENCH_TOOLS`, read through `AppFlavor` in `Shared/AppFlavor.swift`,
    and no longer asks for the camera.
-2. Move the types `GameStore` borrows from tracking into `Shared/`, so `Scoreboard App/Bench/` stops
-   needing `Tracking/`.
-3. Add `Scoreboard App/Bench/` to the SCOPED Vision exclusions and `Scoreboard App/Tracking/` plus
-   `Scoreboard App/Vision/` to the Bench Tools exclusions. Fix what no longer compiles.
+2. Done: Bench Tools no longer compiles `Scoreboard App/Tracking/` or `Scoreboard App/Vision/`.
+   The font helpers moved to `Shared/ScopedFonts.swift`, the camera and account parts are behind
+   `#if !BENCH_TOOLS`, the old combined root screens moved to `Vision/LegacyRoots.swift`, and each app has
+   its own Siri shortcuts (scoreboard ones in `Bench/ScopedIntents.swift`, Record Screen in
+   `Vision/VisionIntents.swift`).
+3. Half done: SCOPED Vision still compiles `Scoreboard App/Bench/`, because the camera sends made shots to
+   the scoreboard (`TrackingHub` calls `GameStore`). Next: pass made shots through a small shared protocol
+   so Vision can drop the Bench folder.
 4. Move the shared court, players, lines and play file into one Swift package that both apps and
    the watch use, matching the play file in the `play-creator` repo.
 5. Build the native play creator in Bench Tools from that package, then retire the web view.

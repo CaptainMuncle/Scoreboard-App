@@ -16,63 +16,6 @@ enum AppTab: String, Hashable {
     }
 }
 
-struct ControllerRootView: View {
-    @State private var store = GameStore.shared
-    @State private var tab = AppTab.initial
-    @State private var teamPath: [TeamRoute] = []
-    @State private var teamCover: TeamRoute?
-    @AppStorage("keepAwake") private var keepAwake = true
-    @Environment(\.scenePhase) private var scenePhase
-
-    var body: some View {
-        TabView(selection: $tab) {
-            Tab("Film", systemImage: "viewfinder", value: .games) {
-                GamesHomeView()
-            }
-            Tab("Replay", systemImage: "point.topleft.down.to.point.bottomright.curvepath", value: .replay) {
-                ReplayTab(tab: $tab)
-            }
-            Tab("Stats", systemImage: "rectangle.split.3x1", value: .stats) {
-                StatsTab(tab: $tab)
-            }
-            Tab("Players", systemImage: "person.crop.rectangle.stack", value: .players) {
-                PlayersTab()
-            }
-            Tab("Team", systemImage: "person.2.fill", value: .team) {
-                TeamTab(store: store, tab: $tab, path: $teamPath, cover: $teamCover)
-            }
-        }
-        .tint(Theme.accent)
-        .onChange(of: tab) { _, new in
-            // old destinations now live under Team
-            switch new {
-            case .game: tab = .team; teamPath = [.scoreboard]
-            case .practice: tab = .team; teamCover = .practice
-            case .settings: tab = .team; teamCover = .settings
-            default: break
-            }
-        }
-        .sensoryFeedback(.impact(weight: .medium), trigger: store.actionCount)
-        .task { store.start() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                // iOS pauses the iPad link while the phone is locked; repair it on return.
-                store.board.resume()
-            }
-        }
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = keepAwake
-            ScopedFonts.register()
-            if [.game, .practice, .settings].contains(tab) {
-                let start = tab
-                tab = .team
-                if start == .game { teamPath = [.scoreboard] } else { teamCover = start == .practice ? .practice : .settings }
-            }
-        }
-        .onChange(of: keepAwake) { _, value in UIApplication.shared.isIdleTimerDisabled = value }
-    }
-}
-
 // MARK: - Game tab (home)
 
 /// One screen, no scrolling: a live board you control by tapping, then Stats and Practice.
@@ -103,11 +46,11 @@ struct GameControlView: View {
                 timeoutBanner(timeout)
             }
 
+            #if !BENCH_TOOLS
             // advanced stats from the camera tracker, right under the board (SCOPED Vision only)
-            if AppFlavor.hasCamera {
-                ScoreboardStatsCard()
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            ScoreboardStatsCard()
+                .fixedSize(horizontal: false, vertical: true)
+            #endif
 
             PracticeSummaryCard(store: store) { tab = .practice }
         }
@@ -123,21 +66,21 @@ struct GameControlView: View {
             ToolbarItem(placement: .principal) {
                 Text("Scoreboard").font(.headline)
             }
+            #if !BENCH_TOOLS
             ToolbarItem(placement: .topBarTrailing) {
-                if AppFlavor.hasCamera {
-                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
-                }
+                Button("Track Game", systemImage: "video.fill") { showingTracker = true }
             }
+            #endif
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { store.undo() }
                     .disabled(!store.canUndo)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
-                    if AppFlavor.hasCamera {
-                        Button("Track Game", systemImage: "video.fill") { showingTracker = true }
-                        Divider()
-                    }
+                    #if !BENCH_TOOLS
+                    Button("Track Game", systemImage: "video.fill") { showingTracker = true }
+                    Divider()
+                    #endif
                     Button("Set Clock…", systemImage: "clock") { showingClockEditor = true }
                     Button("Message on Board…", systemImage: "text.bubble") { showingMessages = true }
                     Button("Sound Horn", systemImage: "megaphone") { store.send(.horn) }
@@ -161,9 +104,11 @@ struct GameControlView: View {
             NavigationStack { MessageComposer(store: store) }
                 .presentationDetents([.medium, .large])
         }
+        #if !BENCH_TOOLS
         .fullScreenCover(isPresented: $showingTracker) {
             TrackingScreen()
         }
+        #endif
         .sheet(isPresented: $showingBoards) {
             BoardPickerView(link: store.board)
                 .presentationDetents([.medium])

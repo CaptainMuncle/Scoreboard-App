@@ -10,6 +10,8 @@ struct Drill: Codable, Identifiable, Equatable {
     var notes = ""
     /// Reps before the camera coach suggests moving on (nil = the section's default).
     var goal: Int?
+    /// Which of the four elements the drill trains (fire, water, earth, air). nil = not marked yet.
+    var element: SD.Playstyle?
 
     init(name: String, minutes: Double, section: String = "", notes: String = "") {
         self.name = name
@@ -27,6 +29,7 @@ struct Drill: Codable, Identifiable, Equatable {
         section = try c.decodeIfPresent(String.self, forKey: .section) ?? ""
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         goal = try c.decodeIfPresent(Int.self, forKey: .goal)
+        element = try c.decodeIfPresent(SD.Playstyle.self, forKey: .element)
     }
 }
 
@@ -180,6 +183,16 @@ final class GameStore {
             return drills.first
         }
         return index + 1 < drills.count ? drills[index + 1] : nil
+    }
+
+    /// Drill minutes for each element, for the element bar. Breaks are left out.
+    var minutesByElement: (marked: [SD.Playstyle: Double], unmarked: Double) {
+        var marked: [SD.Playstyle: Double] = [:]
+        var unmarked = 0.0
+        for drill in drills {
+            if let element = drill.element { marked[element, default: 0] += drill.minutes } else { unmarked += drill.minutes }
+        }
+        return (marked, unmarked)
     }
 
     /// Whole practice length, including the breaks between drills.

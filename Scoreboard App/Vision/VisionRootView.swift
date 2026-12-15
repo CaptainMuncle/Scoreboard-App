@@ -62,18 +62,27 @@ struct RecordLaunchView: View {
                 SDLiveTag(text: "LIVE")
             }
             Text("Record live")
-                .font(SD.grotesk(38))
+                .font(SD.condensed(38))
                 .foregroundStyle(.white)
             Text("Point the phone at the court. SCOPED tracks the hoop, makes and misses while you film, and the game shows up under Games when you stop.")
-                .font(.body)
+                .font(SD.body(16))
                 .foregroundStyle(SD.mutedOnInk)
             Spacer()
             Button {
                 recording = true
             } label: {
-                Label("Start recording", systemImage: "record.circle.fill")
+                Label("Record the court", systemImage: "record.circle.fill")
             }
             .buttonStyle(SDButtonStyle(primary: true))
+            Button {
+                ScreenRecorder.shared.start()
+            } label: {
+                Label("Record a game in another app", systemImage: "rectangle.on.rectangle")
+            }
+            .buttonStyle(SDButtonStyle(primary: false))
+            Text("Plays the game in Hudl, YouTube or any app and sends it to SCOPED Cloud for stats.")
+                .font(SD.body(13))
+                .foregroundStyle(SD.mutedOnInk)
             Text("Moving-camera tracking is in beta and lives in its own project for now.")
                 .font(SD.mono(11))
                 .foregroundStyle(SD.mutedOnInk)

@@ -32,7 +32,13 @@ struct PracticeView: View {
                         .listRowBackground(store.currentDrill?.id == drill.id ? Theme.clock.opacity(0.08) : Color.white)
                         .contextMenu {
                             Button("Start This Drill Now", systemImage: "play.fill") { store.load(drill, autoStart: true) }
-                            if AppFlavor.hasCamera {
+                            Menu("Element: \(drill.element?.name ?? "None")", systemImage: drill.element?.icon ?? "circle.dashed") {
+                                ForEach(SD.Playstyle.allCases) { element in
+                                    Button(element.name, systemImage: element.icon) { setElement(element, for: drill) }
+                                }
+                                Button("None", systemImage: "circle.dashed") { setElement(nil, for: drill) }
+                            }
+                            #if !BENCH_TOOLS
                                 Menu("Camera Goal: \(drill.goal ?? PracticeInspector.rules(for: drill.section).goal) \(PracticeInspector.rules(for: drill.section).label)", systemImage: "camera.viewfinder") {
                                     ForEach([5, 8, 10, 12, 15, 20, 25, 30], id: \.self) { n in
                                         Button("\(n) \(PracticeInspector.rules(for: drill.section).label)") {
@@ -40,7 +46,7 @@ struct PracticeView: View {
                                         }
                                     }
                                 }
-                            }
+                            #endif
                             Button("Start a New Section Here", systemImage: "text.line.first.and.arrowtriangle.forward") {
                                 startNewSection(at: drill)
                             }
@@ -89,6 +95,11 @@ struct PracticeView: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Practice plan name", text: $store.planName, axis: .vertical)
                 .font(.title2.weight(.bold))
+            // Minutes by element (design guide v4): the style of this practice at a glance.
+            if !store.drills.isEmpty {
+                let split = store.minutesByElement
+                SDElementBar(amounts: split.marked, unmarked: split.unmarked)
+            }
             HStack(spacing: 6) {
                 Button {
                     showingStartPicker = true
@@ -111,7 +122,9 @@ struct PracticeView: View {
             .font(.footnote)
             if store.state.mode == .practice {
                 nowBar
-                if !store.isOnBreak && AppFlavor.hasCamera { PracticeCoachCard(store: store) }
+                #if !BENCH_TOOLS
+                if !store.isOnBreak { PracticeCoachCard(store: store) }
+                #endif
             }
         }
         .padding(.vertical, 4)
@@ -163,6 +176,10 @@ struct PracticeView: View {
     }
 
     // MARK: Editing
+
+    private func setElement(_ element: SD.Playstyle?, for drill: Drill) {
+        if let i = store.drills.firstIndex(where: { $0.id == drill.id }) { store.drills[i].element = element }
+    }
 
     private func startsSection(_ drill: Drill) -> Bool {
         guard let index = store.drills.firstIndex(where: { $0.id == drill.id }) else { return false }
@@ -319,8 +336,16 @@ private struct DrillTableRow: View {
     }
 
     private var nameField: some View {
-        TextField("Drill name", text: $drill.name, axis: .vertical)
-            .font(.subheadline.weight(.semibold))
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let element = drill.element {
+                Image(systemName: element.icon)
+                    .font(.caption)
+                    .foregroundStyle(element.textOnPaper)
+                    .accessibilityLabel(element.name)
+            }
+            TextField("Drill name", text: $drill.name, axis: .vertical)
+                .font(.subheadline.weight(.semibold))
+        }
     }
 
     private var notesField: some View {

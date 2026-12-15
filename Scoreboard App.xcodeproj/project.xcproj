@@ -24,6 +24,7 @@
           "target": "Scoreboard App",
           "exclusions": [
             "Info.plist",
+            "Bench/ScopedIntents.swift",
           ],
         }, {
           "target": "Bench Tools",
@@ -31,7 +32,8 @@
             "Info.plist",
             "Scoreboard App.entitlements",
             "Assets.xcassets",
-            "Vision/VisionApp.swift",
+            "Tracking",
+            "Vision",
           ],
         },
       ],

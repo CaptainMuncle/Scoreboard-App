@@ -20,20 +20,3 @@ enum DeviceRole: String, CaseIterable, Identifiable {
         return UIDevice.current.userInterfaceIdiom == .pad ? .display : .controller
     }
 }
-
-struct ContentView: View {
-    @AppStorage("deviceRole") private var deviceRole = DeviceRole.automatic
-
-    var body: some View {
-        switch deviceRole.resolved {
-        case .display:
-            DisplayRootView()
-        default:
-            ControllerRootView()
-        }
-    }
-}
-
-#Preview {
-    ContentView()
-}

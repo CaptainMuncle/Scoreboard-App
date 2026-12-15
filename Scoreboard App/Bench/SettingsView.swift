@@ -13,10 +13,12 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                #if !BENCH_TOOLS
                 if showsAccount {
                     AccountSection(account: TrackingHub.shared.account)
                         .environmentObject(TrackingHub.shared.settings)
                 }
+                #endif
 
                 Section("Teams") {
                     LabeledContent("Home (your team)") {
@@ -98,7 +100,9 @@ struct SettingsView: View {
                     Text("Clears scores, fouls and timeouts. Keeps team names and settings.")
                 }
 
+                #if !BENCH_TOOLS
                 LegalSection()
+                #endif
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
